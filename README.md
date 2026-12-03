@@ -40,6 +40,29 @@ This follows the developer spec dated Oct 28, 2026. The code is in `lib/prioriti
 
 The area bars in the reports still blend the daily ratings with the review, as an overall picture. Only the review ratings decide the priorities.
 
+## Life lessons and actions (Days 8–14)
+
+The 44 life lessons from the *Life Audit 360 Complete Developer Content Master* (Nov 21, 2026) are loaded into the 14-day program the first time the app starts (`lib/lessons-data.json`, `lib/lessons.js`). Each lesson has:
+
+- the coach's lesson
+- three action steps
+- two accountability questions
+- how it's tracked
+
+The head coach can edit or hide any lesson, or add new ones, under **Content** (type "Lesson").
+
+On **My plan**, participants see the lessons for their confirmed priorities and **choose** the ones that fit. None are required. For each one they pick:
+
+- a status: Haven't started, In progress, Completed, or Skip (a choice, not a failure)
+- tracking that depends on the lesson:
+  - daily actions: a tick for each day
+  - weekly targets: sessions logged against a goal they can change
+  - "when it comes up" and "repeat when relevant": a log entry each time they practice
+  - one-time lessons: just the status
+- answers to the two accountability questions, saying what actually happened
+
+**Progress** shows the totals, which become "What you accomplished" on the last day. Coaches see everything, including the answers, on the participant's **Actions** tab.
+
 ## Programs and the program builder
 
 The 14-day program is now **one program in a list**. Super admins build more in **Admin → Programs**, each with its own:

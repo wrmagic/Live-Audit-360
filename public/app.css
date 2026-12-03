@@ -553,3 +553,46 @@ textarea.code { width: 100%; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo
 @media (max-width: 700px) { .phone-frame { border-width: 6px; border-radius: 22px; } }
 .range { display: flex; align-items: center; gap: 6px; }
 .list.edit input[type=checkbox] { width: 18px; height: 18px; margin-top: 12px; }
+
+/* ---------------------------------------------------------------- Lessons (Days 8-14 plan) */
+.lessons { display: grid; gap: 8px; margin-bottom: 14px; }
+.lesson-row { display: flex; align-items: center; gap: 12px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 14px; color: inherit; text-decoration: none; border-left: 4px solid transparent; }
+.lesson-row.st-doing { border-left-color: var(--sun); }
+.lesson-row.st-done { border-left-color: #2f9e5b; }
+.lesson-row.st-skip { opacity: .65; }
+.lesson-num { flex: 0 0 auto; min-width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px; background: var(--cream-2); }
+.lesson-row .task-body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.lesson-row .task-body small { color: var(--muted); }
+.status-chip { flex: 0 0 auto; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 4px 10px; background: var(--cream-2); color: var(--ink-2); white-space: nowrap; }
+.status-chip.doing { background: #fff1d6; color: #8a5a00; }
+.status-chip.done { background: #dff3e6; color: #1e6b3c; }
+.status-chip.skip { background: var(--cream-2); color: var(--muted); }
+.lesson h2 { text-transform: none; letter-spacing: 0; margin: 4px 0 10px; }
+.lesson p { line-height: 1.6; }
+.lesson .eyebrow { display: flex; align-items: center; gap: 6px; }
+.steps { padding-left: 22px; display: grid; gap: 8px; line-height: 1.5; }
+.choose { display: grid; gap: 8px; margin-top: 10px; }
+.seg { border: 0; padding: 0; margin: 10px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.seg label { display: flex; align-items: center; justify-content: center; gap: 6px; border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 8px; font-weight: 600; font-size: 14px; text-align: center; cursor: pointer; }
+.seg label.on { border-color: var(--sun); background: #fff4e8; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.day-ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 8px; margin: 8px 0; }
+.day-ticks form { margin: 0; }
+.tick { width: 100%; display: grid; place-items: center; gap: 2px; padding: 10px 4px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--surface); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; color: inherit; min-height: 58px; }
+.tick.on { background: #2f9e5b; border-color: #2f9e5b; color: #fff; }
+.tick .i { width: 18px; height: 18px; }
+.log-list { list-style: none; padding: 0; margin: 6px 0 12px; display: grid; gap: 6px; }
+.log-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px dashed var(--line); padding: 6px 0; }
+.log-list form { margin: 0; }
+.small-fld { font-size: 14px; gap: 8px; margin-top: 10px; }
+.plan-stats { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }
+.plan-sum h3 { display: flex; align-items: center; gap: 8px; }
+.sum-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
+.sum-row:first-of-type { border-top: 0; }
+.sum-row span:first-child { display: grid; gap: 2px; min-width: 0; }
+.sum-row small { color: var(--muted); }
+.coach-plan .answers { margin: 6px 0 0; padding-left: 0; list-style: none; display: grid; gap: 6px; }
+.coach-plan .answers li { background: var(--cream); border-radius: 8px; padding: 8px 10px; }
+.coach-plan .answers li small { display: block; color: var(--muted); }
+.lesson-fields { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 4px 0; }
+.lesson-fields legend { font-weight: 700; padding: 0 6px; }

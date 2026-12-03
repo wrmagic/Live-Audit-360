@@ -386,6 +386,63 @@ test('spec: the participant flow, storage, lock and challenge-level content', as
   assert.deepEqual(after.confirmed, ['sleep', 'mental', 'phone']);
   assert.deepEqual(after.recommended, ['mental', 'sleep', 'phone'], 'the system’s recommendation is still kept');
   assert.equal(after.confirmed_role, 'head');
+
+  // The 44 life lessons are loaded once, in the eight categories, with three steps and two questions each
+  const lessons = db.all("SELECT * FROM videos WHERE kind='lesson' AND program_id=?", defs.builtinId(db));
+  assert.equal(lessons.length, 44);
+  const LS = require('../lib/lessons');
+  assert.ok(lessons.every((v) => LS.parse(v).steps.length === 3 && LS.parse(v).questions.length === 2));
+  assert.equal(LS.seed(db, defs.builtinId(db)), 0, 'not loaded twice');
+  const L = (num) => lessons.find((v) => LS.parse(v).num === num);
+
+  // Day 9: the plan lists the lessons for their priorities (sleep, mental, phone) and nothing else
+  const plan2 = (await me.get('/m/videos')).text;
+  assert.match(plan2, /Stop Sacrificing Your Sleep/);
+  assert.match(plan2, /Stop Scrolling on Autopilot/);
+  assert.doesNotMatch(plan2, /Order of Importance/, 'work isn’t one of their priorities');
+  assert.match(plan2, /don’t need to do them all/);
+  assert.equal((await me.get(`/m/lessons/${L('6.1').id}`)).status, 404);
+  const page43 = (await me.get(`/m/lessons/${L('4.3').id}`)).text;
+  assert.match(page43, /Limit Screens Before Bed/);
+  assert.match(page43, /I’ll work on this/);
+  assert.match(page43, /Accountability check|Practical action/);
+
+  // A daily action: pick it, tick Day 8 and Day 9 (not Day 10, still to come), untick one
+  await me.post(`/m/lessons/${L('4.3').id}/status`, { status: 'doing' });
+  await me.post(`/m/lessons/${L('4.3').id}/day`, { day: '8' });
+  await me.post(`/m/lessons/${L('4.3').id}/day`, { day: '9' });
+  assert.equal((await me.post(`/m/lessons/${L('4.3').id}/day`, { day: '10' })).status, 400);
+  await me.post(`/m/lessons/${L('4.3').id}/day`, { day: '9' });
+  assert.deepEqual(LS.stateOf(db, e.id, L('4.3')).days, [8]);
+  // A weekly target: two sessions against a goal of 1 (the protected recovery period)
+  await me.post(`/m/lessons/${L('4.5').id}/log`, { note: 'Saturday morning off' });
+  assert.equal(LS.stateOf(db, e.id, L('4.5')).status, 'doing', 'logging means they’re working on it');
+  assert.match((await me.get(`/m/lessons/${L('4.5').id}`)).text, /Sessions: 1 of 1/);
+  // A situational practice, answered honestly, and completed
+  await me.post(`/m/lessons/${L('1.2').id}/log`, { note: 'Traffic' });
+  await me.post(`/m/lessons/${L('1.2').id}/answers`, { a0: 'Getting cut off in traffic', a1: 'Only partly. I still honked.' });
+  await me.post(`/m/lessons/${L('1.2').id}/status`, { status: 'done', stay: '1' });
+  // One skipped: a choice, not a failure
+  await me.post(`/m/lessons/${L('5.5').id}/status`, { status: 'skip' });
+  const sum = LS.summary(db, e, D14);
+  assert.deepEqual([sum.chosen, sum.done, sum.doing, sum.skipped, sum.dailyTicks, sum.sessions, sum.practiced, sum.reflections], [4, 1, 2, 1, 1, 1, 1, 1]);
+  const prog = (await me.get('/m/progress')).text;
+  assert.match(prog, /Your actions so far/);
+  assert.match(prog, /Skipping is a choice, not a failure/);
+  // Day 14: the final summary
+  db.run('UPDATE enrollments SET start_date=? WHERE id=?', P.addDays(today, -13), e.id);
+  assert.match((await me.get('/m/progress')).text, /What you accomplished/);
+  // The coach sees what they picked, did and wrote
+  const acts = (await coach.get(`/participants/${u.id}?tab=plan`)).text;
+  assert.match(acts, /Limit Screens Before Bed/);
+  assert.match(acts, /I still honked/);
+  assert.match(acts, /Skip/);
+  // The head coach can edit a lesson's steps and tracking in Content
+  const vid = L('8.2').id;
+  await coach.post(`/videos/${vid}?program=${defs.builtinId(db)}`, { kind: 'lesson', target: 'area:discipline', title: 'Your Daily Habits Shape Your Future', description: 'Para one.\n\nPara two.', num: '8.2', tracking: 'weekly', goal: '4', steps: 'One\nTwo\nThree', questions: 'Q1\nQ2', active: '1' });
+  const ed = LS.parse(db.get('SELECT * FROM videos WHERE id=?', vid));
+  assert.deepEqual([ed.tracking, ed.goal, ed.steps.length, ed.paragraphs.length], ['weekly', 4, 3, 2]);
+  assert.match((await coach.get(`/videos?program=${defs.builtinId(db)}`)).text, /4\.3 Limit Screens Before Bed/);
 });
 
 // ---------------------------------------------------------------- Super admin

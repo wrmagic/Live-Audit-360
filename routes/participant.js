@@ -7,6 +7,7 @@ const { HttpError } = require('../lib/http');
 const P = require('../lib/program');
 const R = require('../lib/report');
 const Pr = require('../lib/priorities');
+const LS = require('../lib/lessons');
 const auth = require('../lib/auth');
 const { str, ZONES } = require('../lib/site');
 
@@ -81,6 +82,28 @@ function itemCard(ctx, D, v) {
 <h3>${v.title}</h3>${v.description ? html`<p class="prewrap">${v.description}</p>` : ''}
 ${v.url ? (v.kind === 'video' ? embed(v.url) : html`<p><a class="btn wide" href="${v.url}" target="_blank" rel="noopener">Open the ${kindLabel.toLowerCase()}</a></p>`) : ''}
 <form method="post" action="/m/videos/${v.id}/watched">${csrfField(ctx)}${v.watched_at ? html`<input type="hidden" name="undo" value="1"><button class="btn small ghost">${icon('check')} Done</button>` : html`<button class="btn small">${v.kind === 'video' ? 'Mark as watched' : 'Mark as done'}</button>`}</form></article>`;
+}
+
+const STATUS_CLS = { todo: 'todo', doing: 'doing', done: 'done', skip: 'skip' };
+/** A lesson in the plan list: number, title, how it's tracked and where they are with it. */
+function lessonRow(db, e, v) {
+  const st = LS.stateOf(db, e.id, v);
+  const L = st.L;
+  const prog = st.chosen ? LS.progressText({ tracking: L.tracking, days: st.days.length, logs: st.log.length, goal: st.goal }) : '';
+  return html`<a class="lesson-row ${st.status ? `st-${STATUS_CLS[st.status]}` : ''}" href="/m/lessons/${v.id}"><span class="lesson-num">${L.num || icon('notes')}</span>
+<span class="task-body"><b>${v.title}</b><small>${LS.TRACKING[L.tracking].label}${prog ? ` · ${prog}` : ''}</small></span>
+${st.status ? html`<span class="status-chip ${st.status}">${LS.STATUS_LABEL[st.status]}</span>` : html`<span class="status-chip">Read</span>`}</a>`;
+}
+
+/** The plan summary: what they chose and what they actually did (progress page; the final summary from the last day). */
+function planSummary(db, e, D, { final = false } = {}) {
+  const s = LS.summary(db, e, D);
+  if (!s.chosen) return '';
+  const stat = (n, l) => html`<div><b>${n}</b><small>${l}</small></div>`;
+  return html`<h2 class="list-title">${final ? 'What you accomplished' : 'Your actions so far'}</h2>
+<section class="card stats plan-stats">${stat(s.done, 'completed')}${stat(s.doing, 'in progress')}${s.dailyTicks ? stat(s.dailyTicks, 'days ticked') : ''}${s.sessions ? stat(s.sessions, s.sessions === 1 ? 'session' : 'sessions') : ''}${s.practiced ? stat(s.practiced, 'times practiced') : ''}</section>
+${s.byArea.map((a) => html`<section class="card plan-sum"><h3>${icon(a.icon)} ${a.label}</h3>${a.items.map((i) => html`<a class="sum-row" href="/m/lessons/${i.id}"><span><b>${i.num} ${i.title}</b><small>${LS.progressText(i) || LS.TRACKING[i.tracking].label}</small></span><span class="status-chip ${i.status}">${LS.STATUS_LABEL[i.status]}</span></a>`)}</section>`)}
+${s.skipped ? html`<p class="hint">You skipped ${s.skipped}. Skipping is a choice, not a failure.</p>` : ''}`;
 }
 
 /** One selectable area on the confirm screen. */
@@ -246,6 +269,7 @@ ${formBody(ctx, form, answers, `/m/day/${day}/${key}`, { D })}`,
 ${D.analyses.length ? html`<h2 class="list-title">Your analysis</h2><div class="tasks">
 ${D.analyses.map((a, i) => (pos.day >= a.day ? html`<a class="task report" href="/m/report/${a.key}"><span class="task-icon">${icon(i ? 'trophy' : 'chart')}</span><span class="task-body"><b>${a.label}</b><small>${a.title || span(a.from, a.to)}</small></span></a>`
     : html`<div class="task locked"><span class="task-icon">${icon(i ? 'trophy' : 'chart')}</span><span class="task-body"><b>${a.label}</b><small>Unlocks on Day ${a.day} · ${dateFmt(pos.dateOf(a.day), 'dow')}</small></span></div>`))}</div>` : ''}
+${planSummary(db, e, D, { final: pos.day >= D.PROGRAM_DAYS })}
 ${cur && cur.logged.length && D.results.scores !== false ? html`<h2 class="list-title">So far</h2><section class="card">${require('../lib/views').areaBars(cur.areas)}<p class="hint">How much of a challenge each area has been (1 = not a challenge, 5 = severe), from your answers so far.</p></section>` : ''}`,
     }));
   }, O);
@@ -334,15 +358,109 @@ ${none.length ? html`<h2 class="list-title">No support needed</h2><p class="hint
     if (!pri.confirmed.length) return page(html`<div class="empty">${icon('trophy')}<p>Nothing on your review was rated ${pri.ranking.threshold} or higher, so there’s no corrective plan. Keep doing what works and keep logging your days.</p></div>`);
     const day = Math.min(pos.day, D.PROGRAM_DAYS);
     const c = contentFor(db, D, e, day, pri);
-    page(html`<p class="tip">Your priorities for ${span(pri.unlockDay, D.PROGRAM_DAYS).toLowerCase()}. Each one shows the challenges you rated ${pri.ranking.threshold} or higher and what to work on.</p>
+    const hasLessons = c.all.some((v) => v.kind === 'lesson');
+    page(html`<p class="tip">Your priorities for ${span(pri.unlockDay, D.PROGRAM_DAYS).toLowerCase()}. Each one shows the challenges you rated ${pri.ranking.threshold} or higher and what to work on.${hasLessons ? ' Read the lessons and pick the actions that fit your life. You don’t need to do them all: a few you actually do beat many you don’t.' : ''}</p>
 ${pri.confirmed.map((k, i) => {
     const cat = pri.byKey[k];
     const items = c.byArea[k] || [];
     return html`<section class="plan"><div class="sec-head plan-head"><span class="sec-icon">${icon(cat.icon)}</span><h2><span>${i + 1}.</span> ${cat.label}</h2></div>
 <div class="flagged">${cat.challenges.map((x) => html`<span><span class="dot d${x.rating}">${x.rating}</span>${x.label}</span>`)}</div>
-${items.length ? html`<div class="videos">${items.map((v) => itemCard(ctx, D, v))}</div>` : html`<p class="hint">Your coach is adding content for this area.</p>`}</section>`;
+${items.some((v) => v.kind === 'lesson') ? html`<div class="lessons">${items.filter((v) => v.kind === 'lesson').map((v) => lessonRow(db, e, v))}</div>` : ''}
+${items.some((v) => v.kind !== 'lesson') ? html`<div class="videos">${items.filter((v) => v.kind !== 'lesson').map((v) => itemCard(ctx, D, v))}</div>` : ''}
+${items.length ? '' : html`<p class="hint">Your coach is adding content for this area.</p>`}</section>`;
   })}
 ${c.next ? html`<p class="hint">More unlocks on Day ${c.next}.</p>` : ''}`);
+  }, O);
+
+  // ---------------------------------------------------------------- Lessons: read, choose, track, reflect
+  /** The lesson, if it's in this person's plan right now. */
+  function myLesson(ctx) {
+    const { e, pos, D } = mine(ctx);
+    if (!e || !pos || !pos.started || !D.priorities.enabled) throw new HttpError(404, 'That lesson isn’t in your plan.');
+    const pri = priorities(e, pos, R.build(db, e));
+    if (pos.day < pri.unlockDay || !pri.isConfirmed) throw new HttpError(403, `Lessons open on Day ${pri.unlockDay}.`);
+    const c = contentFor(db, D, e, Math.min(pos.day, D.PROGRAM_DAYS), pri);
+    const v = c.all.find((x) => x.id === Number(ctx.params.id) && x.kind === 'lesson');
+    if (!v) throw new HttpError(404, 'That lesson isn’t in your plan.');
+    return { e, pos, D, pri, v, today: Math.min(pos.day, D.PROGRAM_DAYS) };
+  }
+
+  r.get('/m/lessons/:id', (ctx) => {
+    const { e, D, pri, v, today } = myLesson(ctx);
+    const st = LS.stateOf(db, e.id, v); const L = st.L;
+    const area = D.AREA[v.area] || { label: v.area, icon: 'target' };
+    const base = `/m/lessons/${v.id}`;
+    const f = (path, inner, cls = '') => html`<form method="post" action="${base}/${path}" class="${cls}">${csrfField(ctx)}${inner}</form>`;
+    const days = []; for (let d = pri.unlockDay; d <= today; d++) days.push(d);
+    let track = '';
+    if (st.chosen && st.status !== 'skip') {
+      if (L.tracking === 'daily') {
+        track = html`<section class="card"><h3>${icon('check')} Days you did it</h3><div class="day-ticks">${days.map((d) => f('day', html`<input type="hidden" name="day" value="${d}"><button class="tick ${st.days.includes(d) ? 'on' : ''}" aria-pressed="${st.days.includes(d) ? 'true' : 'false'}">${st.days.includes(d) ? icon('check') : ''}<span>Day ${d}</span></button>`))}</div>
+<p class="hint">${LS.TRACKING.daily.hint} Missed days are fine; just pick it back up.</p></section>`;
+      } else if (L.tracking !== 'once') {
+        const n = st.log.length;
+        track = html`<section class="card"><h3>${icon('check')} ${L.tracking === 'weekly' ? html`Sessions: ${n} of ${st.goal}` : `Times practiced: ${n}`}</h3>
+${st.log.length ? html`<ul class="log-list">${st.log.map((x) => html`<li><span><b>Day ${x.day}</b>${x.note ? ` · ${x.note}` : ''}</span>${f(`log/${x.id}/delete`, html`<button class="link" title="Remove">Remove</button>`)}</li>`)}</ul>` : ''}
+${f('log', html`<label class="fld"><span>${L.tracking === 'weekly' ? 'Log a session you completed' : 'Log a time you practiced it'} <em>optional note</em></span><input name="note" maxlength="300" placeholder="${L.tracking === 'weekly' ? 'e.g. 20-minute walk' : 'What happened?'}"></label><button class="btn small">${icon('plus')} Log it (Day ${today})</button>`)}
+${L.tracking === 'weekly' ? f('goal', html`<label class="inline small-fld">Weekly target <select name="goal" data-autosubmit>${[1, 2, 3, 4, 5, 6, 7].map((g) => html`<option${g === st.goal ? raw(' selected') : ''}>${g}</option>`)}</select></label><noscript><button class="btn small ghost">Save</button></noscript>`) : ''}
+<p class="hint">${LS.TRACKING[L.tracking].hint}</p></section>`;
+      }
+    }
+    ctx.html(phone(ctx, { title: L.num ? `Lesson ${L.num}` : 'Lesson', back: '/m/videos', tab: 'videos', body: html`
+<article class="card lesson"><p class="eyebrow">${icon(area.icon)} ${area.label}</p><h2>${v.title}</h2>
+${L.paragraphs.map((p) => html`<p>${p}</p>`)}</article>
+<section class="card"><h3>${icon('target')} Practical action</h3><ol class="steps">${L.steps.map((x) => html`<li>${x}</li>`)}</ol>
+<p class="hint">${LS.TRACKING[L.tracking].label}.${st.chosen ? '' : ' Pick it if it fits your life right now. You don’t have to do every lesson.'}</p>
+${!st.chosen ? html`<div class="choose">${f('status', html`<input type="hidden" name="status" value="doing"><button class="btn primary wide">I’ll work on this</button>`)}${f('status', html`<input type="hidden" name="status" value="skip"><button class="btn ghost wide">Not for me right now</button>`)}</div>`
+    : f('status', html`<fieldset class="seg" role="radiogroup" aria-label="Status">${LS.STATUS.map(([k, l]) => html`<label class="${st.status === k ? 'on' : ''}"><input type="radio" name="status" value="${k}"${st.status === k ? raw(' checked') : ''} data-autosubmit> ${l}</label>`)}</fieldset><noscript><button class="btn small">Save</button></noscript>`)}</section>
+${track}
+${st.chosen && st.status !== 'skip' ? f('answers', html`<h3>${icon('notes')} Accountability check</h3><p class="hint">Write what actually happened, even if it was only partly done.</p>
+${L.questions.map((q, i) => html`<label class="fld"><span>${q}</span><textarea name="a${i}" rows="3" maxlength="2000">${st.answers[i] || ''}</textarea></label>`)}
+<button class="btn primary">Save answers</button>`, 'card') : ''}` }));
+  }, O);
+
+  r.post('/m/lessons/:id/status', (ctx) => {
+    const { e, v } = myLesson(ctx);
+    const s = LS.STATUS_LABEL[ctx.body.status] ? ctx.body.status : 'doing';
+    LS.choose(db, e.id, v.id, s);
+    ctx.redirect(s === 'skip' && !ctx.body.stay ? '/m/videos' : `/m/lessons/${v.id}`);
+  }, O);
+  /** Logging something means they're working on it: a lesson not yet picked (or not started) becomes In progress. */
+  const started = (e, v) => { const a = LS.stateOf(db, e.id, v); if (!a.chosen || a.status === 'todo' || a.status === 'skip') LS.choose(db, e.id, v.id, 'doing'); };
+  r.post('/m/lessons/:id/day', (ctx) => {
+    const { e, v, pri, today } = myLesson(ctx);
+    const day = Number(ctx.body.day);
+    if (!(day >= pri.unlockDay && day <= today)) throw new HttpError(400, 'Pick a day of your plan up to today.');
+    const had = db.get('SELECT id FROM lesson_log WHERE enrollment_id=? AND video_id=? AND day=?', e.id, v.id, day);
+    if (had) db.run('DELETE FROM lesson_log WHERE enrollment_id=? AND video_id=? AND day=?', e.id, v.id, day);
+    else { started(e, v); db.insert('lesson_log', { enrollment_id: e.id, video_id: v.id, day, created_at: new Date().toISOString() }); }
+    ctx.redirect(`/m/lessons/${v.id}`);
+  }, O);
+  r.post('/m/lessons/:id/log', (ctx) => {
+    const { e, v, today } = myLesson(ctx);
+    started(e, v);
+    db.insert('lesson_log', { enrollment_id: e.id, video_id: v.id, day: today, note: str(ctx.body.note, 300) || null, created_at: new Date().toISOString() });
+    ctx.setFlash('Logged.');
+    ctx.redirect(`/m/lessons/${v.id}`);
+  }, O);
+  r.post('/m/lessons/:id/log/:lid/delete', (ctx) => {
+    const { e, v } = myLesson(ctx);
+    db.run('DELETE FROM lesson_log WHERE id=? AND enrollment_id=? AND video_id=?', Number(ctx.params.lid), e.id, v.id);
+    ctx.redirect(`/m/lessons/${v.id}`);
+  }, O);
+  r.post('/m/lessons/:id/goal', (ctx) => {
+    const { e, v } = myLesson(ctx);
+    started(e, v);
+    db.run('UPDATE lesson_actions SET goal=?, updated_at=? WHERE enrollment_id=? AND video_id=?', Math.max(1, Math.min(7, Number(ctx.body.goal) || 1)), new Date().toISOString(), e.id, v.id);
+    ctx.redirect(`/m/lessons/${v.id}`);
+  }, O);
+  r.post('/m/lessons/:id/answers', (ctx) => {
+    const { e, v } = myLesson(ctx);
+    started(e, v);
+    const answers = [0, 1, 2].map((i) => str(ctx.body[`a${i}`], 2000) || '').slice(0, Math.max(2, LS.parse(v).questions.length));
+    db.run('UPDATE lesson_actions SET answers=?, updated_at=? WHERE enrollment_id=? AND video_id=?', JSON.stringify(answers), new Date().toISOString(), e.id, v.id);
+    ctx.setFlash('Saved.');
+    ctx.redirect(`/m/lessons/${v.id}`);
   }, O);
 
   r.post('/m/videos/:id/watched', (ctx) => {

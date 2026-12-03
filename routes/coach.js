@@ -225,7 +225,7 @@ ${ctx.user.role === 'head' ? html`<label class="fld"><span>Coach</span><select n
     const p = participantFor(ctx, ctx.params.id);
     const s = summary(db, p);
     const coach = p.coach_id ? db.get('SELECT name FROM users WHERE id=?', p.coach_id) : null;
-    const tabs = [['overview', 'Overview'], ['day', 'Daily answers'], ...(s.D ? s.D.analyses.map((a) => [`an-${a.key}`, a.label]) : []), ['notes', 'Notes'], ['settings', 'Settings']];
+    const tabs = [['overview', 'Overview'], ['day', 'Daily answers'], ...(s.D ? s.D.analyses.map((a) => [`an-${a.key}`, a.label]) : []), ...(s.D && s.D.priorities.enabled ? [['plan', 'Actions']] : []), ['notes', 'Notes'], ['settings', 'Settings']];
     const tab = tabs.some(([k]) => k === ctx.query.tab) ? ctx.query.tab : 'overview';
     const base = `/participants/${p.id}`;
     let body;
@@ -234,6 +234,7 @@ ${ctx.user.role === 'head' ? html`<label class="fld"><span>Coach</span><select n
     else if (tab === 'day') body = dayTab(ctx, s);
     else if (tab.startsWith('an-')) body = s.report ? R.analysisReport(s.report, tab.slice(3), { who: firstName(p.name), coach: true }) : html`<div class="empty"><p>The program hasn’t started yet.</p></div>`;
     else if (tab === 'notes') body = notesTab(ctx, p);
+    else if (tab === 'plan') body = planTab(s);
     else body = settingsTab(ctx, s);
     if (tab === 'settings' && !s.e) body = settingsTab(ctx, s);
 
@@ -285,6 +286,20 @@ ${canEdit ? html`<details class="adjust"${ctx.query.adjust ? raw(' open') : ''}>
 <p class="hint">Same rules as the participant: pick ${n} of the areas rated ${rk.threshold} or higher. The system’s original recommendation is kept for comparison.</p>
 <div class="chips">${rk.categories.filter((c) => c.eligible).map((c) => html`<label class="chip pick-chip"><input type="checkbox" name="areas[]" value="${c.key}"${chosen.includes(c.key) ? raw(' checked') : ''}><span>${c.label} · ${c.highest}</span></label>`)}</div>
 <p><button class="btn small" data-pick-submit>Save priorities <span data-pick-count></span></button></p></form></details>` : ''}</section>`;
+  }
+
+  /** What the participant chose from the lessons and what they actually did, with their accountability answers. */
+  function planTab(s) {
+    if (!s.e) return html`<div class="empty"><p>No program yet.</p></div>`;
+    const LS = require('../lib/lessons');
+    const sum = LS.summary(db, s.e, s.D);
+    if (!sum.chosen) return html`<div class="empty">${icon('target')}<p>${firstName(s.p.name)} hasn’t picked any lesson actions yet. They open on Day ${s.report ? s.report.pri.unlockDay : '–'}, for their confirmed priorities.</p></div>`;
+    const k = (n, l) => html`<div class="kpi"><b>${n}</b><span>${l}</span></div>`;
+    return html`<div class="kpis">${k(sum.chosen, 'Actions picked')}${k(sum.done, 'Completed')}${k(sum.doing, 'In progress')}${k(sum.skipped, 'Skipped')}${sum.dailyTicks ? k(sum.dailyTicks, 'Days ticked') : ''}${sum.sessions ? k(sum.sessions, 'Sessions') : ''}${sum.practiced ? k(sum.practiced, 'Times practiced') : ''}</div>
+${sum.byArea.map((a) => html`<section class="panel coach-plan"><h3>${icon(a.icon)} ${a.label}</h3><table class="list"><tbody>${a.items.map((i) => html`<tr><td><b>${i.num} ${i.title}</b><small>${LS.TRACKING[i.tracking].label}${LS.progressText(i) ? ` · ${LS.progressText(i)}` : ''}</small>
+${i.answered ? html`<ul class="answers">${i.questions.map((q, n) => (i.answers[n] ? html`<li><small>${q}</small>${i.answers[n]}</li>` : ''))}</ul>` : ''}</td>
+<td><span class="status-chip ${i.status}">${LS.STATUS_LABEL[i.status]}</span></td></tr>`)}</tbody></table></section>`)}
+<p class="hint">Participants choose the actions that fit; nothing is required. Skipped means they decided against it, not that they failed.</p>`;
   }
 
   function alertsPanel(ctx, s) {
