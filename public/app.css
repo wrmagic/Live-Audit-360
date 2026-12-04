@@ -601,3 +601,10 @@ textarea.code { width: 100%; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo
 .tod-sub { font-weight: 700; margin: 12px 0 4px; }
 .tod-pane > div[data-unit] > .q { margin-top: 10px; }
 .times-pick { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.add-login { padding: 0; background: none; box-shadow: none; border: 0; margin-bottom: 14px; }
+.add-login > summary { display: inline-flex; list-style: none; cursor: pointer; }
+.add-login > summary::-webkit-details-marker { display: none; }
+.add-login[open] > summary { margin-bottom: 12px; }
+.add-login > form { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
+.add-login .choice { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; }
+.add-login .choice legend { font-weight: 700; font-size: 14px; margin-bottom: 4px; }

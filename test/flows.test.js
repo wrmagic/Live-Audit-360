@@ -929,3 +929,32 @@ test('Sections answered at set times of day: When you awake, Mid day, End of day
   assert.match((await admin.get(`/participants/${u.id}?tab=day&day=1`)).text, /Energy \(When you awake\)/);
   assert.match((await me.get('/m/day/1/daily')).text, /data-count="morning">\d+\/\d+/);
 });
+
+test('Admin → Logins: add a coach, head coach or super admin', async (t) => {
+  const { server, db, base } = await setup();
+  t.after(() => server.close());
+  const admin = client(base);
+  await admin.login('head@x.test');
+  assert.match((await admin.get('/admin/users')).text, /Add a login/);
+  // A coach invited by link
+  let r = await admin.post('/admin/users', { name: 'Cora Coach', email: 'Cora@X.test', role: 'coach', how: 'link' });
+  const cora = db.get("SELECT * FROM users WHERE email='cora@x.test'");
+  assert.equal(r.location, `/admin/users/${cora.id}`);
+  assert.equal(cora.role, 'coach');
+  assert.ok(cora.invite_token && !cora.password_hash, 'a sign-in link to set a password');
+  // A super admin with a password set now can sign in straight away
+  await admin.post('/admin/users', { name: 'Sue Super', email: 'sue@x.test', role: 'super', how: 'password', password: 'suepassword1' });
+  const sue = db.get("SELECT * FROM users WHERE email='sue@x.test'");
+  assert.deepEqual([sue.role, sue.is_super], ['head', 1]);
+  const s2 = client(base);
+  assert.equal((await s2.login('sue@x.test', 'suepassword1')).status, 303);
+  assert.equal((await s2.get('/admin/users')).status, 200);
+  // Refusals: duplicate email, short password; coaches and non-supers can't add logins
+  assert.match((await admin.post('/admin/users', { name: 'Again', email: 'cora@x.test', role: 'coach', how: 'link' })).location, /add=1/);
+  assert.match((await admin.post('/admin/users', { name: 'Short', email: 'short@x.test', role: 'coach', how: 'password', password: 'abc' })).location, /add=1/);
+  assert.equal(db.get("SELECT COUNT(*) n FROM users WHERE email='short@x.test'").n, 0);
+  const other = client(base);
+  await other.login('other@x.test');
+  assert.equal((await other.post('/admin/users', { name: 'Nope', email: 'nope@x.test', role: 'super', how: 'link' })).status, 403);
+  assert.match((await admin.get('/admin/log')).text, /Added a login for/);
+});

@@ -27,7 +27,7 @@ const ACTIONS = {
   login_as: 'Signed in as', preview: 'Previewed', set_password: 'Set password for', send_link: 'Sent a sign-in link to',
   signout: 'Signed out everywhere', unlock: 'Unlocked sign-in for', edit: 'Edited', deactivate: 'Turned off', reactivate: 'Turned back on',
   delete: 'Permanently deleted', backup: 'Downloaded a database backup', export: 'Exported participants', test_email: 'Sent a test email', payment: 'Paid:', settings_paypal: 'Changed the PayPal settings', store: 'Changed the store:', purchase: 'Changed a purchase for', settings_email: 'Changed the email settings',
-  signout_all: 'Signed out everyone else', program: 'Programs:', delete_tests: 'Deleted test participants',
+  signout_all: 'Signed out everyone else', add: 'Added a login for', program: 'Programs:', delete_tests: 'Deleted test participants',
 };
 
 function sizeOf(dir) {
@@ -207,7 +207,19 @@ ${people.tests ? html`<form method="post" action="/admin/delete-tests" class="ga
       FROM users u LEFT JOIN users c ON c.id=u.coach_id WHERE ${where.join(' AND ')}
       ORDER BY u.active DESC, CASE u.role WHEN 'head' THEN 0 WHEN 'coach' THEN 1 ELSE 2 END, u.name LIMIT 500`, new Date().toISOString(), ...args);
     const qs = (o) => '?' + new URLSearchParams({ role, status, ...(q ? { q } : {}), ...(showTests ? { tests: '1' } : {}), ...o }).toString();
+    const adding = ctx.query.add === '1';
     ctx.html(layout(ctx, { title: 'Logins', nav: 'admin', body: html`${pageHead('Logins', 'Everyone who can sign in: coaches, admins and participants.')}${tabs('users')}
+<details class="panel add-login"${adding ? raw(' open') : ''}><summary class="btn primary">${icon('plus')} Add a login</summary>
+<form method="post" action="/admin/users" class="form-grid">${csrfField(ctx)}
+<label class="fld"><span>Full name</span><input name="name" required maxlength="100" autocomplete="off"></label>
+<label class="fld"><span>Email <em>they sign in with this</em></span><input type="email" name="email" required autocomplete="off"></label>
+<label class="fld"><span>Role</span><select name="role"><option value="coach">Coach: sees and manages their own clients</option><option value="head">Head coach: sees everyone, manages content and coaches</option><option value="super">Super admin: everything, including Admin</option></select></label>
+<fieldset class="fld choice"><legend>How they get in</legend>
+<label class="check"><input type="radio" name="how" value="link" checked> Email them a link to set their own password</label>
+<label class="check"><input type="radio" name="how" value="password"> Set a password for them now</label>
+<input type="password" name="password" minlength="8" placeholder="Password (8+ characters), only if setting one now" autocomplete="new-password"></fieldset>
+<p class="hint span2">Participants are added with their program from <a href="/participants/new">Participants → Invite a participant</a>, so they get the right program and price.</p>
+<div class="span2"><button class="btn primary">Add login</button></div></form></details>
 <div class="toolbar"><nav class="seg">${[['all', 'Everyone'], ['staff', 'Coaches & admins'], ['participant', 'Participants']].map(([k, l]) => html`<a href="${qs({ role: k })}" class="${role === k ? 'on' : ''}">${l}</a>`)}</nav>
 <form class="filters"><input type="hidden" name="role" value="${role}"><select name="status" data-autosubmit>${[['active', 'Active'], ['pending', 'Invite not accepted'], ['off', 'Turned off'], ['all', 'Any status']].map(([k, l]) => html`<option value="${k}"${status === k ? raw(' selected') : ''}>${l}</option>`)}</select>
 <label class="check"><input type="checkbox" name="tests" value="1"${showTests ? raw(' checked') : ''} data-autosubmit> Tests</label><input type="search" name="q" value="${q}" placeholder="Search name or email"></form></div>
@@ -219,6 +231,33 @@ ${list.map((u) => html`<tr data-href="/admin/users/${u.id}" class="${u.active ? 
 <td>${u.sessions ? `${u.sessions} device${u.sessions === 1 ? '' : 's'}` : html`<span class="muted">—</span>`}</td>
 <td class="actions">${canLoginAs(ctx, u) ? html`<form method="post" action="/admin/users/${u.id}/login-as">${csrfField(ctx)}<button class="btn small">Log in as</button></form>` : ''}</td></tr>`)}
 </tbody></table>${list.length === 500 ? html`<p class="hint">Showing the first 500. Search to narrow it down.</p>` : ''}` : html`<div class="empty">${icon('people')}<p>No one matches.</p></div>`}` }));
+  }, O);
+
+  // Add a coach, head coach or super admin login
+  r.post('/admin/users', async (ctx) => {
+    const b = ctx.body;
+    const name = str(b.name, 100); const email = str(b.email).toLowerCase();
+    const role = ['coach', 'head', 'super'].includes(b.role) ? b.role : 'coach';
+    const back = (msg) => { ctx.setFlash(msg, 'err'); ctx.redirect('/admin/users?add=1'); };
+    if (!name || !validEmail(email)) return back('Enter a name and a valid email.');
+    const taken = db.get('SELECT id, active FROM users WHERE email=?', email);
+    if (taken) return back(taken.active ? 'Someone already signs in with that email.' : 'That email belongs to a login that’s turned off. Open it from the list (status: Turned off) and turn it back on.');
+    const pw = b.how === 'password' ? String(b.password || '') : '';
+    if (b.how === 'password' && pw.length < 8) return back('Use a password of at least 8 characters, or choose to email them a link.');
+    const id = db.insert('users', {
+      role: role === 'coach' ? 'coach' : 'head', is_super: role === 'super' ? 1 : 0, name, email, timezone: ctx.user.timezone,
+      password_hash: pw ? auth.hashPassword(pw) : null, created_at: new Date().toISOString(),
+    });
+    const u = db.get('SELECT * FROM users WHERE id=?', id);
+    let msg;
+    if (pw) msg = `${name} can sign in now with ${email} and the password you set. Let them know it.`;
+    else {
+      const { emailed } = await sendInvite(ctx, u);
+      msg = emailed ? `${name} was added and emailed a link to set their password. The link is also below.` : `${name} was added. Email is off, so copy the sign-in link below and send it yourself.`;
+    }
+    audit.log(db, ctx.user, 'add', u, `${ROLE[role]}${pw ? ', password set' : ', sign-in link'}`);
+    ctx.setFlash(msg);
+    ctx.redirect(`/admin/users/${id}`);
   }, O);
 
   const canLoginAs = (ctx, u) => u.active && u.id !== ctx.user.id && !u.is_super;
