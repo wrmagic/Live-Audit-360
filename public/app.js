@@ -54,9 +54,10 @@
       // Morning / midday / evening counts
       $$('[data-tod]', form).forEach((t) => $$('[data-count]', t).forEach((c) => {
         const pane = $(`[data-pane="${c.dataset.count}"]`, t);
-        const rows = $$('.grid-row', pane).length;
-        const done = $$('.grid-row', pane).filter((r) => $$('input', r).some((i) => i.checked)).length;
-        c.textContent = `${done}/${rows}`;
+        // Each question (or table row) in the pane, leaving out ones hidden by "only show if"
+        const units = $$('[data-unit], .grid-row', pane).filter((u, i, all) => !all.some((o) => o !== u && o.contains(u)) && !u.hidden && !u.querySelector(':scope > [data-showif][hidden]'));
+        const done = units.filter((u) => $$('input, textarea', u).some((i) => ((i.type === 'radio' || i.type === 'checkbox') ? i.checked : i.type !== 'hidden' && i.value.trim() !== '')));
+        c.textContent = `${done.length}/${units.length}`;
       }));
     };
     form.addEventListener('change', (e) => {
@@ -81,7 +82,11 @@
         $$('[data-pane]', t).forEach((p) => p.classList.toggle('on', p.dataset.pane === c));
       };
       $$('[data-tab]', t).forEach((b) => b.addEventListener('click', () => pick(b.dataset.tab)));
-      pick(h < 11 ? 'morning' : h < 16 ? 'midday' : 'evening');
+      // Open on the current part of the day if this section is answered then, else the nearest earlier one
+      const want = h < 11 ? 'morning' : h < 16 ? 'midday' : 'evening';
+      const have = $$('[data-tab]', t).map((b) => b.dataset.tab);
+      const order = ['morning', 'midday', 'evening'];
+      pick(have.includes(want) ? want : have.filter((c) => order.indexOf(c) <= order.indexOf(want)).pop() || have[0]);
     });
     refresh();
 

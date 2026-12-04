@@ -23,7 +23,6 @@ const TYPES = [
   ['grid', 'Ratings table (several 1–5 ratings)'], ['time', 'Clock time'], ['text', 'Written answer'],
 ];
 const TYPE = Object.fromEntries(TYPES);
-const TOD = [['morning', 'Morning'], ['midday', 'Midday'], ['evening', 'Evening']];
 const SECTIONS = [['basics', 'Basics'], ['categories', 'Categories & scale'], ['forms', 'Forms & questions'], ['results', 'Results'], ['publish', 'Publish'], ['json', 'Advanced']];
 
 const sel = (on) => (on ? raw(' selected') : '');
@@ -46,6 +45,8 @@ module.exports = (r, { db }) => {
     const p = db.get('SELECT * FROM programs WHERE id=?', Number(id));
     if (!p) throw new HttpError(404, 'That program wasn’t found.');
     const def = JSON.parse(p.draft);
+    // Older sections with a Morning / Midday / Evening table get their times of day filled in
+    for (const f of def.forms || []) f.sections = (f.sections || []).map(F.upgradeSection);
     const latest = defs.latestVersion(db, p.id);
     return { p, def, latest, changed: !latest || latest.def !== p.draft };
   }
@@ -273,12 +274,14 @@ ${(def.forms || []).length ? html`<table class="list"><tbody>${def.forms.map((f,
 <p class="hint span2">Shows on ${schedText(f, def.days)}. Leave “every day” empty to use only specific days.</p>
 <div class="span2"><button class="btn primary">Save</button> <a class="btn ghost" href="/admin/programs/${p.id}/preview?form=${f.key}">Preview</a></div></form>
 ${(f.sections || []).map((sec, si) => html`<section class="panel builder-sec"><form method="post" action="${base}/sections/${si}" class="form-grid">${csrfField(ctx)}
-<h3 class="span2">Section ${si + 1}: ${sec.title}</h3>
+<h3 class="span2">Section ${si + 1}: ${sec.title}${(sec.times || []).length ? html` <small>${sec.times.map((t) => F.TIME_LABEL[t]).join(' · ')}</small>` : ''}</h3>
 <label class="fld"><span>Title</span><input name="title" value="${sec.title}" maxlength="80"></label>
 <label class="fld"><span>Category <em>its ratings count toward</em></span>${areaSelect(def, 'area', sec.area)}</label>
 <label class="fld span2"><span>Intro <em>optional</em></span><input name="intro" value="${sec.intro || ''}" maxlength="300"></label>
+<div class="fld span2"><span>When to answer <em>tick each time of day these questions are asked; leave all unticked for once a day</em></span>
+<div class="times-pick">${F.TIMES.map(([k, l]) => html`<label class="check"><input type="checkbox" name="times[]" value="${k}"${chk((sec.times || []).includes(k))}> ${l}</label>`)}</div></div>
 <div class="span2 inline"><button class="btn small">Save section</button>${si ? html`<button class="btn small ghost" name="move" value="-1">Move up</button>` : ''}${si < f.sections.length - 1 ? html`<button class="btn small ghost" name="move" value="1">Move down</button>` : ''}${f.sections.length > 1 ? html`<button class="btn small ghost danger" name="remove" value="1" data-confirm="Remove the section “${sec.title}” and its ${(sec.fields || []).length} questions?">Remove section</button>` : ''}</div></form>
-<table class="list qlist"><tbody>${(sec.fields || []).map((q, qi) => html`<tr data-href="${base}/q/${si}/${qi}"><td><a href="${base}/q/${si}/${qi}"><b>${q.label || q.key}</b></a><small>${TYPE[q.type] || q.type}${q.type === 'grid' ? ` · ${q.rows.length} rows${q.cols.length > 1 ? ` × ${q.cols.length}` : ''}${q.rateAll ? ' · review ratings' : ''}` : ''}${q.optional ? ' · optional' : ''}${q.good ? ' · 5 is good' : ''}${q.challenge ? ' · challenge rating' : ''}${q.showIf ? ` · only if ${q.showIf.key} = ${q.showIf.eq}` : ''}${q.noScore ? ' · not scored' : q.area && q.area !== sec.area ? ` · counts toward ${q.area}` : ''}</small></td>
+<table class="list qlist"><tbody>${(sec.fields || []).map((q, qi) => html`<tr data-href="${base}/q/${si}/${qi}"><td><a href="${base}/q/${si}/${qi}"><b>${q.label || q.key}</b></a><small>${TYPE[q.type] || q.type}${q.type === 'grid' ? ` · ${q.rows.length} rows${!(sec.times || []).length && q.cols.length > 1 ? ` × ${q.cols.length}` : ''}${q.rateAll ? ' · review ratings' : ''}` : ''}${(sec.times || []).length ? (q.once ? ' · once a day' : ` · at ${sec.times.length} time${sec.times.length === 1 ? '' : 's'}`) : ''}${q.optional ? ' · optional' : ''}${q.good ? ' · 5 is good' : ''}${q.challenge ? ' · challenge rating' : ''}${q.showIf ? ` · only if ${q.showIf.key} = ${q.showIf.eq}` : ''}${q.noScore ? ' · not scored' : q.area && q.area !== sec.area ? ` · counts toward ${q.area}` : ''}</small></td>
 <td class="actions"><form method="post" action="${base}/q/${si}/${qi}/move">${csrfField(ctx)}${qi ? html`<button class="link" name="dir" value="-1" title="Move up">↑</button>` : ''}${qi < sec.fields.length - 1 ? html`<button class="link" name="dir" value="1" title="Move down">↓</button>` : ''}</form></td></tr>`)}</tbody></table>
 <form method="post" action="${base}/q/${si}/new" class="inline add-q">${csrfField(ctx)}<input name="label" required maxlength="200" placeholder="New question…"><select name="type">${TYPES.map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select><button class="btn small">${icon('plus')} Add question</button></form></section>`)}
 <form method="post" action="${base}/sections" class="panel inline">${csrfField(ctx)}<input name="title" required maxlength="80" placeholder="New section title…"><button class="btn">${icon('plus')} Add section</button></form>
@@ -315,6 +318,8 @@ ${(f.sections || []).map((sec, si) => html`<section class="panel builder-sec"><f
       if (j >= 0 && j < f.sections.length) [f.sections[si], f.sections[j]] = [f.sections[j], f.sections[si]];
     } else {
       sec.title = str(b.title, 80) || sec.title; sec.intro = str(b.intro, 300);
+      const picked = arr(b.times).map(String);
+      sec.times = F.TIMES.map(([k]) => k).filter((k) => picked.includes(k));
       if (def.areas.some((a) => a.key === b.area)) sec.area = b.area;
       const a = def.areas.find((x) => x.key === sec.area); if (a) sec.icon = a.icon;
     }
@@ -354,13 +359,15 @@ ${(f.sections || []).map((sec, si) => html`<section class="panel builder-sec"><f
     const action = `/admin/programs/${p.id}/forms/${f.key}/q/${ctx.params.si}/${ctx.params.qi}`;
     const opts = (q.options || []).map((o) => (q.optionScores && q.optionScores[o] != null ? `${o} = ${q.optionScores[o]}` : o)).join('\n');
     const triggers = sec.fields.filter((x) => x !== q && (x.type === 'yesno' || x.type === 'single'));
-    const colMode = q.type !== 'grid' ? '' : q.cols.length === 1 ? 'one' : q.cols.map(([c]) => c).join() === 'morning,midday,evening' ? 'tod' : 'custom';
+    const timed = (sec.times || []).length > 0;
+    const colMode = q.type !== 'grid' ? '' : q.cols.length === 1 || q.cols.every(([c]) => F.TIME_LABEL[c]) ? 'one' : 'custom';
     const body = html`<p><a href="/admin/programs/${p.id}/forms/${f.key}">← ${f.title}</a></p>
 <form method="post" action="${action}" class="panel form-grid builder-q">${csrfField(ctx)}<h3 class="span2">${TYPE[q.type]} · <code>${sec.key}.${q.key}</code></h3>
 <label class="fld span2"><span>Question</span><input name="label" value="${q.label || ''}" maxlength="200" required></label>
 <label class="fld"><span>Type</span><select name="type">${TYPES.map(([k, l]) => html`<option value="${k}"${sel(k === q.type)}>${l}</option>`)}</select></label>
 <label class="fld"><span>Counts toward</span>${areaSelect(def, 'area', q.noScore ? '-' : q.area || '', { inherit: `The section’s category (${(def.areas.find((a) => a.key === sec.area) || {}).label || '—'})` })}</label>
 <label class="check"><input type="checkbox" name="optional" value="1"${chk(q.optional)}> Optional (not needed to finish the form)</label>
+${timed ? html`<label class="check span2"><input type="checkbox" name="once" value="1"${chk(q.once)}> Ask once a day, not at each time (this section is answered ${sec.times.map((t) => F.TIME_LABEL[t]).join(', ')})</label>` : ''}
 ${q.type === 'single' || q.type === 'multi' ? html`<label class="fld span2"><span>Answer choices <em>one per line${q.type === 'single' ? '. To score a choice for its category, add “ = 1” to “ = 5” (5 = hardest), e.g. “Very difficult = 5”' : ''}</em></span><textarea name="options" rows="7">${opts}</textarea></label>
 <label class="check"><input type="checkbox" name="other" value="1"${chk(q.other)}> Add “Other” with a box to write in</label>
 ${q.type === 'multi' ? html`<label class="fld"><span>Most they can pick <em>blank = any</em></span><input type="number" name="max" value="${q.max || ''}" min="1" max="20" class="num"></label>` : ''}` : ''}
@@ -368,15 +375,16 @@ ${q.type === 'scale' ? html`<label class="fld"><span>What 1 means</span><input n
 <label class="check"><input type="checkbox" name="good" value="1"${chk(q.good)}> 5 is good (flipped when scoring, like sleep quality)</label>
 <label class="check"><input type="checkbox" name="challenge" value="1"${chk(q.challenge)}> Highlight as the section’s “how much of a challenge” rating</label>` : ''}
 ${q.type === 'grid' ? html`<label class="fld span2"><span>Rows <em>one per line: Label | what 1 means | what 5 means | good (optional; add “good” where 5 is good)</em></span><textarea name="rows" rows="7">${q.rows.map((x) => [x.label, x.lo || '', x.hi || '', x.good ? 'good' : ''].join(' | ').replace(/( \| )+$/, '')).join('\n')}</textarea></label>
-<label class="fld"><span>Columns</span><select name="colmode"><option value="one"${sel(colMode === 'one')}>One rating per row</option><option value="tod"${sel(colMode === 'tod')}>Morning, midday and evening</option><option value="custom"${sel(colMode === 'custom')}>My own (below)</option></select></label>
-<label class="fld"><span>My own columns <em>one per line</em></span><textarea name="cols" rows="3">${colMode === 'custom' ? q.cols.map(([, l]) => l).join('\n') : ''}</textarea></label>
+${timed && !q.once ? html`<p class="hint span2">Each row is rated at each time this section is answered (${sec.times.map((t) => F.TIME_LABEL[t]).join(', ')}). Change the times on the section.</p>`
+    : html`<label class="fld"><span>Columns</span><select name="colmode"><option value="one"${sel(colMode === 'one')}>One rating per row</option><option value="custom"${sel(colMode === 'custom')}>My own (below)</option></select></label>
+<label class="fld"><span>My own columns <em>one per line</em></span><textarea name="cols" rows="3">${colMode === 'custom' ? q.cols.map(([, l]) => l).join('\n') : ''}</textarea></label>`}
 <label class="fld"><span>What 1 means <em>default for rows</em></span><input name="lo" value="${q.lo || ''}" maxlength="60"></label><label class="fld"><span>What 5 means</span><input name="hi" value="${q.hi || ''}" maxlength="60"></label>
 <label class="check span2"><input type="checkbox" name="rateAll" value="1"${chk(q.rateAll)}> Review ratings: each row is a challenge that analyses use and that can make its category a priority${f.kind === 'review' ? '' : ' (only used on review forms)'}</label>` : ''}
 ${triggers.length ? html`<label class="fld"><span>Only show if</span><select name="si_key"><option value="">Always show</option>${triggers.map((x) => html`<option value="${x.key}"${sel(q.showIf && q.showIf.key === x.key)}>${x.label}</option>`)}</select></label>
 <label class="fld"><span>…is answered</span><input name="si_eq" value="${q.showIf ? q.showIf.eq : 'Yes'}" maxlength="100"></label>` : ''}
 <div class="span2 inline"><button class="btn primary">Save</button><a class="btn ghost" href="/admin/programs/${p.id}/forms/${f.key}">Done</a><button class="btn ghost danger" name="remove" value="1" data-confirm="Remove this question?">Remove question</button></div>
 <p class="hint span2">Changing the type of a question people have answered can leave their old answer unreadable on older reports. For a big change, add a new question instead.</p></form>
-<section class="panel"><h3>How it looks</h3>${formBody(ctx, { key: 'preview', sections: [{ ...sec, intro: '', fields: [q] }] }, {}, '#', { readonly: true, D: defs.compile(def) })}</section>`;
+<section class="panel"><h3>How it looks</h3>${formBody(ctx, { key: 'preview', sections: [F.expandSection({ ...sec, intro: '', fields: [q] })] }, {}, '#', { readonly: true, D: defs.compile(def) })}</section>`;
     ctx.html(page(ctx, s, q.label || 'Question', body, 'forms'));
   }, O);
 
@@ -394,6 +402,7 @@ ${triggers.length ? html`<label class="fld"><span>Only show if</span><select nam
     const type = TYPE[b.type] ? b.type : q.type;
     const n = { key: q.key, type, label: str(b.label, 200) || q.label };
     if (b.optional) n.optional = true;
+    if ((sec.times || []).length && b.once) n.once = true;
     if (b.area === '-') n.noScore = true; else if (def.areas.some((a) => a.key === b.area)) n.area = b.area;
     if (type === 'single' || type === 'multi') {
       const raw = lines(b.options != null ? b.options : (q.options || []).join('\n'), 40);
@@ -427,7 +436,7 @@ ${triggers.length ? html`<label class="fld"><span>Only show if</span><select nam
       if (!rows.length) { ctx.setFlash('Add at least one row.', 'err'); return ctx.redirect(here); }
       n.rows = rows;
       const own = lines(b.cols, 6);
-      n.cols = b.colmode === 'tod' ? TOD.map((x) => [...x]) : b.colmode === 'custom' && own.length > 1 ? own.map((l, i) => [uniqueKey(l, [], `c${i}`), l]) : [['v', '']];
+      n.cols = b.colmode === 'custom' && own.length > 1 ? own.map((l, i) => [uniqueKey(l, [], `c${i}`), l]) : [['v', '']];
       n.lo = str(b.lo, 60) || 'Not at all'; n.hi = str(b.hi, 60) || 'Severe';
       if (b.rateAll) n.rateAll = true;
     }
@@ -444,8 +453,8 @@ ${triggers.length ? html`<label class="fld"><span>Only show if</span><select nam
     const D = defs.compile(def);
     const res = { scores: true, alerts: [], messages: [], ...(def.results || {}) };
     const pri = { enabled: false, threshold: 3, max: 3, confirm: true, ...(res.priorities || {}) };
-    const choiceQs = D.formList.flatMap((f) => F.questions(f).filter((q) => ['single', 'multi', 'yesno'].includes(q.field.type)).map((q) => ({ name: q.name, label: `${f.title} › ${q.field.label}` })));
-    const allQs = D.formList.flatMap((f) => F.questions(f).map((q) => ({ value: `${f.key}|${q.name}`, label: `${f.short || f.title} › ${q.row ? `${q.field.label || q.section.title}: ${q.row.label}${q.col && q.col !== 'v' ? ` (${q.col})` : ''}` : q.field.label}` })));
+    const choiceQs = D.formList.flatMap((f) => F.questions(f).filter((q) => ['single', 'multi', 'yesno'].includes(q.field.type)).map((q) => ({ name: q.name, label: `${f.title} › ${q.field.fullLabel || q.field.label}` })));
+    const allQs = D.formList.flatMap((f) => F.questions(f).map((q) => ({ value: `${f.key}|${q.name}`, label: `${f.short || f.title} › ${q.row ? `${q.field.label || q.section.title}: ${q.row.label}${q.col && q.col !== 'v' ? ` (${F.TIME_LABEL[q.col] || q.col})` : ''}` : q.field.fullLabel || q.field.label}` })));
     const ruleList = (kind, list) => html`${list.length ? html`<table class="list"><tbody>${list.map((x) => html`<tr><td><b>${x.name || '(no name)'}</b><small>When ${Rules.describe(D, x)}${x.email ? ' · emailed' : ''}</small>${x.text ? html`<small>“${x.text}”</small>` : ''}</td>
 <td class="actions"><form method="post" action="${base}/rules/${kind}/${x.id}/delete">${csrfField(ctx)}<button class="link danger" data-confirm="Remove this rule?">Remove</button></form></td></tr>`)}</tbody></table>` : html`<p class="muted">None yet.</p>`}`;
     const ruleForm = (kind) => html`<details class="adjust"><summary>${icon('plus')} Add ${kind === 'alert' ? 'a coach alert' : 'a participant message'}</summary><form method="post" action="${base}/rules/${kind}" class="form-grid">${csrfField(ctx)}

@@ -359,7 +359,7 @@ body.has-hero .pmain { padding-top: 0; }
 .q.is-challenge { background: var(--rose); border-radius: 12px; padding: 12px; margin-left: -4px; margin-right: -4px; }
 .q.is-challenge legend { float: left; width: 100%; color: var(--ink); font-weight: 600; text-align: center; }
 .q.is-challenge legend + * { clear: both; }
-.tod-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.tod-tabs { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }
 .tod-tabs button { font: 600 15px var(--head); text-transform: uppercase; letter-spacing: .04em; padding: 9px 4px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; }
 .tod-tabs button small { display: block; font: 500 11.5px var(--body); text-transform: none; color: var(--muted); }
 .tod-tabs button[aria-selected="true"] { background: var(--night); color: var(--on-night); border-color: var(--night); }
@@ -596,3 +596,8 @@ textarea.code { width: 100%; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo
 .coach-plan .answers li small { display: block; color: var(--muted); }
 .lesson-fields { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin: 4px 0; }
 .lesson-fields legend { font-weight: 700; padding: 0 6px; }
+
+.tod-tabs button { font-size: 13px; line-height: 1.15; }
+.tod-sub { font-weight: 700; margin: 12px 0 4px; }
+.tod-pane > div[data-unit] > .q { margin-top: 10px; }
+.times-pick { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }

@@ -70,6 +70,7 @@ The 14-day program is now **one program in a list**. Super admins build more in 
 - **Basics:** name, length (1–365 days), description, daily photos on or off, and **phases** (stretches of days with their own heading, tip and "remember" list).
 - **Categories and scale:** the categories that scores, priorities and content are grouped by, and what 1–5 means.
 - **Forms and questions:** daily forms and review forms, each scheduled on a range of days and/or specific days. Forms have sections; sections have questions: pick one (choices can carry a 1–5 score), pick any, yes/no, 1–5 rating (where 5 can mean good), ratings table, clock time and written answer. There's also "only show if…". Every question has a live preview, and **Preview** shows any form, any day, in a phone frame.
+- **When to answer (per section):** tick **When you awake**, **Mid day** and/or **End of day**. The section's questions are asked once for each ticked time, as tabs on the phone. A time that isn't ticked doesn't appear. Leave all three unticked to ask once a day. A question can be set to "Ask once a day" inside a timed section.
 - **Results:** what happens with the answers:
   - **Analyses:** a report on a set day covering a stretch of days, optionally compared with an earlier one. Scores and charts can be turned off.
   - **Priorities:** turn review ratings into priorities. You choose the threshold, how many priorities, the tie-breaker question, whether people confirm or swap, and the day content unlocks.

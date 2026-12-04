@@ -867,3 +867,65 @@ test('Program builder: a custom program end to end, results rules, and publishin
   assert.doesNotMatch((await admin.get('/participants/new')).text, /Stress Reset/);
   assert.equal((await admin.post(`/admin/programs/${defs.builtinId(db)}/active`)).status, 400);
 });
+
+test('Sections answered at set times of day: When you awake, Mid day, End of day', async (t) => {
+  // The built-in check-in keeps its answer names: the table per time, "overall" once a day
+  const sec = D14.FORMS.day1.sections.find((s) => s.key === 'checkin');
+  assert.deepEqual(sec.times, ['morning', 'midday', 'evening']);
+  const names = F.questions(D14.FORMS.day1).map((q) => q.name);
+  assert.ok(names.includes('checkin.feel.stress.morning') && names.includes('checkin.feel.energy.evening'));
+  assert.ok(names.includes('checkin.overall') && !names.includes('checkin.overall.morning'), 'asked once a day');
+
+  const { server, db, base } = await setup();
+  t.after(() => server.close());
+  const admin = client(base);
+  await admin.login('head@x.test');
+  const mk = await admin.post('/admin/programs', { name: 'Energy Check' });
+  const id = Number(/programs\/(\d+)/.exec(mk.location)[1]);
+  const P_ = `/admin/programs/${id}`;
+  // The section is answered when they wake and at the end of the day, not mid day
+  await admin.post(`${P_}/forms/daily/sections/0`, { title: 'Daily check-in', area: 'general', 'times[]': ['morning', 'evening'] });
+  let q = await admin.post(`${P_}/forms/daily/q/0/new`, { label: 'Energy', type: 'scale' });
+  await admin.post(q.location, { label: 'Energy', type: 'scale', lo: 'None', hi: 'Lots' });
+  q = await admin.post(`${P_}/forms/daily/q/0/new`, { label: 'Feelings', type: 'grid' });
+  await admin.post(q.location, { label: 'Feelings', type: 'grid', rows: 'Stress\nCalm | | | good', colmode: 'one' });
+  q = await admin.post(`${P_}/forms/daily/q/0/new`, { label: 'Did you exercise?', type: 'yesno' });
+  await admin.post(q.location, { label: 'Did you exercise?', type: 'yesno', once: '1' });
+  const fpage = (await admin.get(`${P_}/forms/daily`)).text;
+  assert.match(fpage, /When you awake/);
+  assert.match(fpage, /once a day/);
+  assert.match(fpage, /at 2 times/);
+  const draft = JSON.parse(db.get('SELECT draft FROM programs WHERE id=?', id).draft);
+  assert.deepEqual(draft.forms[0].sections[0].times, ['morning', 'evening']);
+  const D = defs.compile(draft);
+  const qn = F.questions(D.FORMS.daily).map((x) => x.name);
+  for (const n of ['today.energy.morning', 'today.energy.evening', 'today.feelings.stress.morning', 'today.feelings.calm.evening', 'today.did_you_exercise']) assert.ok(qn.includes(n), n);
+  assert.ok(!qn.some((n) => /midday/.test(n)), 'no Mid day questions');
+
+  // Preview and the phone: two tabs, no Mid day
+  const pv = (await admin.get(`${P_}/preview?form=daily`)).text;
+  assert.match(pv, /data-tab="morning"/);
+  assert.match(pv, /data-tab="evening"/);
+  assert.doesNotMatch(pv, /data-tab="midday"/);
+  await admin.post(`${P_}/publish`, {});
+  const today = P.todayIn('America/Los_Angeles');
+  await admin.post('/participants/new', { name: 'Tim Times', email: 'tim@x.test', start_date: today, timezone: 'America/Los_Angeles', plan: `${id}:` });
+  const u = db.get("SELECT * FROM users WHERE email='tim@x.test'");
+  const me = client(base);
+  await me.post(`/invite/${u.invite_token}`, { password: 'timpassword1', password2: 'timpassword1' });
+  const day = (await me.get('/m/day/1/daily')).text;
+  assert.match(day, /When you awake/);
+  assert.match(day, /End of day/);
+  assert.doesNotMatch(day, /Mid day/);
+  assert.match(day, /name="today.energy.morning"/);
+  // Morning answers now, evening later; the score uses both
+  await me.post('/m/day/1/daily', { 'today.challenge': '3', 'today.energy.morning': '2', 'today.feelings.stress.morning': '4', 'today.did_you_exercise': 'Yes' });
+  const e = P.currentEnrollment(db, u.id);
+  let a = P.allAnswers(db, e.id)[1].daily;
+  assert.equal(a['today.energy.morning'], 2);
+  await me.post('/m/day/1/daily', { ...a, 'today.energy.evening': '5', 'today.feelings.stress.evening': '2' });
+  a = P.allAnswers(db, e.id)[1].daily;
+  assert.deepEqual([a['today.energy.morning'], a['today.energy.evening'], a['today.did_you_exercise']], [2, 5, 'Yes']);
+  assert.match((await admin.get(`/participants/${u.id}?tab=day&day=1`)).text, /Energy \(When you awake\)/);
+  assert.match((await me.get('/m/day/1/daily')).text, /data-count="morning">\d+\/\d+/);
+});
