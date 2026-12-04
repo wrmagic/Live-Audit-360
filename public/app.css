@@ -608,3 +608,5 @@ textarea.code { width: 100%; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo
 .add-login > form { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
 .add-login .choice { display: grid; gap: 8px; border: 0; padding: 0; margin: 0; }
 .add-login .choice legend { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.flash.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 60; max-width: min(560px, calc(100vw - 32px)); box-shadow: 0 10px 30px rgba(0,0,0,.25); transition: opacity .4s; }
+.flash.toast-out { opacity: 0; pointer-events: none; }

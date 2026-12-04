@@ -20,7 +20,42 @@
     const hide = e.target.closest('[data-install-hide]');
     if (hide) { try { localStorage.setItem('la-install-hide', '1'); } catch (err) { /* private mode */ } $$('[data-install]').forEach((x) => x.remove()); }
   });
-  $$('[data-autosubmit]').forEach((s) => s.addEventListener('change', () => s.form.submit()));
+  // ---------- stay in place after saving
+  // When a form posts and the page comes back to the same address (e.g. saving a section in the program
+  // builder), scroll back to that form instead of the top, and float the "Saved" message where it can be seen.
+  const KEY = 'la-keep-place';
+  const remember = (form) => {
+    if (!form || form.dataset.autosave !== undefined && form.dataset.autosave !== '') return;
+    const same = $$('form').filter((f) => f.getAttribute('action') === form.getAttribute('action'));
+    const rect = form.getBoundingClientRect();
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify({ page: location.pathname + location.search, action: form.getAttribute('action'), index: same.indexOf(form), top: rect.top, y: window.scrollY, at: Date.now() }));
+    } catch (err) { /* private mode */ }
+  };
+  document.addEventListener('submit', (e) => remember(e.target), true);
+  (function restore() {
+    let k = null;
+    try { k = JSON.parse(sessionStorage.getItem(KEY) || 'null'); sessionStorage.removeItem(KEY); } catch (err) { return; }
+    if (!k || Date.now() - k.at > 20000) return;
+    const here = location.pathname + location.search;
+    if (here !== k.page && location.pathname !== k.page.split('?')[0]) return;
+    if (location.hash) return;
+    const same = $$('form').filter((f) => f.getAttribute('action') === k.action);
+    const form = same[k.index] || same[0];
+    const go = () => {
+      if (form) window.scrollTo(0, Math.max(0, form.getBoundingClientRect().top + window.scrollY - k.top));
+      else window.scrollTo(0, k.y);
+    };
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    go(); requestAnimationFrame(go);
+    const flash = $('.flash');
+    if (flash && window.scrollY > 40) {
+      flash.classList.add('toast');
+      setTimeout(() => flash.classList.add('toast-out'), 3500);
+    }
+  })();
+
+  $$('[data-autosubmit]').forEach((s) => s.addEventListener('change', () => { remember(s.form); s.form.submit(); }));
 
   // ---------- installable app
   if ('serviceWorker' in navigator && document.body.classList.contains('phone')) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
