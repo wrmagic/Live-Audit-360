@@ -27,7 +27,7 @@ const ACTIONS = {
   login_as: 'Signed in as', preview: 'Previewed', set_password: 'Set password for', send_link: 'Sent a sign-in link to',
   signout: 'Signed out everywhere', unlock: 'Unlocked sign-in for', edit: 'Edited', deactivate: 'Turned off', reactivate: 'Turned back on',
   delete: 'Permanently deleted', backup: 'Downloaded a database backup', export: 'Exported participants', test_email: 'Sent a test email', payment: 'Paid:', settings_paypal: 'Changed the PayPal settings', store: 'Changed the store:', purchase: 'Changed a purchase for', settings_email: 'Changed the email settings',
-  signout_all: 'Signed out everyone else', add: 'Added a login for', program: 'Programs:', delete_tests: 'Deleted test participants',
+  signout_all: 'Signed out everyone else', add: 'Added a login for', message: 'Message:', program: 'Programs:', delete_tests: 'Deleted test participants',
 };
 
 function sizeOf(dir) {

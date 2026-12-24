@@ -145,7 +145,7 @@ ${addons.length ? html`<form method="post" action="/participants/${s.p.id}/give"
     const qs = (o) => '?' + new URLSearchParams({ ...(head && ctx.query.coach ? { coach: ctx.query.coach } : {}), show, ...(q ? { q } : {}), ...o }).toString();
 
     ctx.html(layout(ctx, { title: 'Participants', nav: 'people', body: html`
-<div class="page-head"><div><p class="eyebrow">${head ? 'All coaches' : 'Your clients'}</p><h1>Participants</h1></div><div class="head-actions"><form method="post" action="/participants/test">${csrfField(ctx)}<button class="btn ghost" title="A pretend participant for trying the program yourself">${icon('phone')} Try it as a participant</button></form><a class="btn primary" href="/participants/new">${icon('plus')} Invite a participant</a></div></div>
+<div class="page-head"><div><p class="eyebrow">${head ? 'All coaches' : 'Your clients'}</p><h1>Participants</h1></div><div class="head-actions"><form method="post" action="/participants/test">${csrfField(ctx)}<button class="btn ghost" title="A pretend participant for trying the program yourself">${icon('phone')} Try it as a participant</button></form><a class="btn ghost" href="/messages/new">${icon('notes')} Message</a><a class="btn primary" href="/participants/new">${icon('plus')} Invite a participant</a></div></div>
 <section class="kpis">
 <div class="kpi"><b>${active.length}</b><span>In a program now</span></div>
 <div class="kpi"><b>${loggedToday}<small>/${active.length}</small></b><span>Logged something today</span></div>
@@ -165,7 +165,7 @@ ${head ? html`<td>${s.p.coach_name || '—'}</td>` : ''}
 <td>${s.report && s.report.pri.isConfirmed ? html`<span class="chips-s">${s.report.pri.confirmed.length ? s.report.pri.confirmed.map((k, i) => html`<span class="pill on" title="Priority ${i + 1}">${i + 1}. ${(s.D.AREA[k] || { short: k }).short}</span>`) : html`<span class="muted">No priorities</span>`}</span>`
   : s.report && s.report.pri.enabled && s.report.pri.confirmStep && s.pos.day >= s.report.pri.reviewDay && s.report.pri.ranking.complete ? html`<span class="pill warn">Priorities not confirmed</span>`
   : w && w.top.length ? html`<span class="chips-s">${w.top.map((a) => html`<span class="badge ${require('../lib/views').levelClass(a.score)}" title="${a.label}: ${a.score}">${a.short} ${a.score}</span>`)}</span>` : html`<span class="muted">—</span>`}</td>
-<td>${s.lastEntry ? dateTimeFmt(s.lastEntry, ctx.user.timezone) : html`<span class="muted">Nothing yet</span>`}${s.idle ? html` <span class="pill warn">Nudge</span>` : ''}</td></tr>`;
+<td>${s.lastEntry ? dateTimeFmt(s.lastEntry, ctx.user.timezone) : html`<span class="muted">Nothing yet</span>`}${s.idle ? html` <a class="pill warn" href="/messages/new?to=${s.p.id}" title="Quiet for 2+ days: send ${s.p.name.split(' ')[0]} a message">${icon('notes')} Nudge</a>` : ''}</td></tr>`;
   })}</tbody></table>` : html`<div class="empty">${icon('people')}<p>${all.length ? 'No one matches.' : 'No participants yet.'}</p>${all.length ? '' : html`<a class="btn primary" href="/participants/new">Invite your first participant</a>`}</div>`}`,
     }));
   }, O);
@@ -241,7 +241,7 @@ ${ctx.user.role === 'head' ? html`<label class="fld"><span>Coach</span><select n
     ctx.html(layout(ctx, { title: p.name, nav: 'people', body: html`
 <div class="page-head person"><div><p class="eyebrow"><a href="/participants">Participants</a></p><h1>${p.name}</h1>
 <p class="muted">${s.D ? html`<b>${s.D.name}</b>${s.D.version > 1 ? ` (v${s.D.version})` : ''} · ` : ''}${p.is_test ? html`<span class="pill test">Test participant</span> ` : p.email}${p.phone ? html` · <a href="tel:${p.phone}">${p.phone}</a>` : ''}${coach ? html` · Coach: ${coach.name}` : ''}</p>${p.is_test ? '' : inviteNote(ctx, p, `/participants/${p.id}`)}</div>
-<div class="head-state">${stateLabel(s)}${payBadge(s)}${s.e ? html`<small>${dateFmt(s.e.start_date)} – ${dateFmt(s.pos.endDate)}</small>` : ''}
+<div class="head-state"><a class="btn small ghost" href="/messages/new?to=${p.id}">${icon('notes')} Send a message</a>${stateLabel(s)}${payBadge(s)}${s.e ? html`<small>${dateFmt(s.e.start_date)} – ${dateFmt(s.pos.endDate)}</small>` : ''}
 ${s.e && !s.pos.started ? html`<form method="post" action="/participants/${p.id}/start-today">${csrfField(ctx)}<button class="btn small primary">Start today</button></form>` : ''}</div></div>
 ${s.e ? html`<div class="person-strip">${dayStrip(s.map, s.pos, { link: (d) => `${base}?tab=day&day=${d}` })}<div class="person-stats"><span><b>${s.completion.done}</b>/${s.completion.of} days complete</span><span><b>${P.streak(s.map, s.pos)}</b> day streak</span><span>Last entry <b>${s.lastEntry ? dateTimeFmt(s.lastEntry, ctx.user.timezone) : 'none yet'}</b></span></div></div>` : ''}
 <nav class="tabs">${tabs.map(([k, l]) => html`<a href="${base}?tab=${k}" class="${tab === k ? 'on' : ''}">${l}</a>`)}</nav>
@@ -499,3 +499,5 @@ ${link ? html`<p class="muted">${p.password_hash ? 'This link signs them straigh
     ctx.redirect('/participants');
   }, O);
 };
+
+module.exports.summary = summary;

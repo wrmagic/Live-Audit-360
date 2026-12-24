@@ -57,6 +57,19 @@
 
   $$('[data-autosubmit]').forEach((s) => s.addEventListener('change', () => { remember(s.form); s.form.submit(); }));
 
+  // ---------- coach messages: picking people means "people I pick"; select all / clear
+  $$('[data-pick-people]').forEach((box) => {
+    const form = box.closest('form');
+    const pickRadio = form && $('input[name=to][value=pick]', form);
+    box.addEventListener('change', (e) => { if (e.target.name === 'people[]' && e.target.checked && pickRadio) pickRadio.checked = true; });
+    box.addEventListener('click', (e) => {
+      const all = e.target.closest('[data-pick-all]'); const none = e.target.closest('[data-pick-none]');
+      if (!all && !none) return;
+      $$('input[name="people[]"]', box).forEach((c) => { c.checked = !!all; });
+      if (all && pickRadio) pickRadio.checked = true;
+    });
+  });
+
   // ---------- installable app
   if ('serviceWorker' in navigator && document.body.classList.contains('phone')) navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
   const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;

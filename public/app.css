@@ -642,3 +642,17 @@ img, video, iframe, canvas, svg { max-width: 100%; }
 .tabs::-webkit-scrollbar { display: none; }
 .tabs a { white-space: nowrap; flex: 0 0 auto; }
 .panel, .card { overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- Coach messages */
+.card.from-coach { border-left: 4px solid var(--sun); }
+.card.from-coach .eyebrow { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+.card.from-coach h3 { margin: 2px 0 6px; }
+.card.from-coach.read { opacity: .75; border-left-color: var(--line); }
+.msg-to { display: grid; gap: 8px; margin-bottom: 12px; }
+.pick-list { border-top: 1px solid var(--line); padding-top: 8px; display: grid; gap: 2px; max-height: 480px; overflow-y: auto; }
+.pick-tools { margin: 0 0 6px; font-size: 14px; }
+.pick-person { padding: 6px 0; align-items: flex-start; }
+.pick-person span { display: grid; gap: 1px; }
+.pick-person small { color: var(--muted); }
+.head-state .btn { margin-bottom: 6px; }
+.pick-person .pill { width: max-content; }

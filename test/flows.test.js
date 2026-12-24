@@ -958,3 +958,65 @@ test('Admin → Logins: add a coach, head coach or super admin', async (t) => {
   assert.equal((await other.post('/admin/users', { name: 'Nope', email: 'nope@x.test', role: 'super', how: 'link' })).status, 403);
   assert.match((await admin.get('/admin/log')).text, /Added a login for/);
 });
+
+test('Coach messages: to one person, a group, everyone, or the quiet ones; shown on Today until read', async (t) => {
+  const { server, db, base } = await setup();
+  t.after(() => server.close());
+  const head = client(base);
+  await head.login('head@x.test');
+  const other = client(base);
+  await other.login('other@x.test');
+  const otherId = db.get("SELECT id FROM users WHERE email='other@x.test'").id;
+  const today = P.todayIn('America/Los_Angeles');
+  // Three participants: two of the head coach's (one quiet for days), one of the other coach's
+  const mk = async (name, email, start, coachId) => {
+    await head.post('/participants/new', { name, email, start_date: start, timezone: 'America/Los_Angeles' });
+    const u = db.get('SELECT * FROM users WHERE email=?', email);
+    if (coachId) db.run('UPDATE users SET coach_id=? WHERE id=?', coachId, u.id);
+    const c = client(base);
+    await c.post(`/invite/${u.invite_token}`, { password: 'participant1', password2: 'participant1' });
+    return { u, c };
+  };
+  const ann = await mk('Ann Active', 'ann@x.test', P.addDays(today, -1), null);
+  const quinn = await mk('Quinn Quiet', 'quinn@x.test', P.addDays(today, -4), null);
+  const olly = await mk('Olly Other', 'olly@x.test', P.addDays(today, -2), otherId);
+  await ann.c.post('/m/day/2/day1', { 'checkin.overall': 'Good' });
+
+  assert.match((await head.get('/participants')).text, /Nudge/);
+  assert.match((await head.get('/messages/new')).text, /Everyone quiet for 2\+ days/);
+
+  // One person
+  let r = await head.post('/messages', { title: 'Checking in', body: 'How is it going?', to: 'pick', 'people[]': [String(quinn.u.id)] });
+  const m1 = Number(/messages\/(\d+)/.exec(r.location)[1]);
+  let todayQ = (await quinn.c.get('/m')).text;
+  assert.match(todayQ, /Checking in/);
+  assert.match(todayQ, /How is it going\?/);
+  assert.doesNotMatch((await ann.c.get('/m')).text, /Checking in/);
+  // The quiet ones (only Quinn); everyone in a program (all three for the head coach)
+  await head.post('/messages', { title: 'We miss you', body: 'Log today?', to: 'quiet' });
+  assert.match((await quinn.c.get('/m')).text, /We miss you/);
+  assert.doesNotMatch((await ann.c.get('/m')).text, /We miss you/);
+  await head.post('/messages', { title: 'Halfway there', body: 'Keep going', to: 'all', email: '1' });
+  for (const p of [ann, quinn, olly]) assert.match((await p.c.get('/m')).text, /Halfway there/);
+  // "Got it" takes it off Today; it stays in their Messages list; the coach sees who read it
+  await quinn.c.post(`/m/inbox/${m1}/seen`);
+  todayQ = (await quinn.c.get('/m')).text;
+  assert.doesNotMatch(todayQ, /Checking in/);
+  assert.match((await quinn.c.get('/m/inbox')).text, /Checking in/);
+  assert.match((await quinn.c.get('/m/me')).text, /Messages from your coach \(3\)/);
+  const det = (await head.get(`/messages/${m1}`)).text;
+  assert.match(det, /Read by 1 of 1/);
+  assert.match((await head.get('/messages')).text, /Halfway there/);
+  // A regular coach only reaches their own participants, and only sees their own messages
+  await other.post('/messages', { title: 'From Other', body: 'Hi', to: 'all' });
+  assert.match((await olly.c.get('/m')).text, /From Other/);
+  assert.doesNotMatch((await ann.c.get('/m')).text, /From Other/);
+  const r2 = await other.post('/messages', { title: 'Sneaky', body: 'x', to: 'pick', 'people[]': [String(ann.u.id)] });
+  assert.match(r2.location, /messages\/new/, 'can’t message another coach’s participant');
+  assert.equal((await other.get(`/messages/${m1}`)).status, 404);
+  // Taking a message back removes it from phones; empty messages are refused
+  const halfway = db.get("SELECT id FROM coach_messages WHERE title='Halfway there'").id;
+  await head.post(`/messages/${halfway}/delete`);
+  assert.doesNotMatch((await ann.c.get('/m')).text, /Halfway there/);
+  assert.match((await head.post('/messages', { title: '', body: '', to: 'all' })).location, /messages\/new/);
+});

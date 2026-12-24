@@ -40,6 +40,18 @@ This follows the developer spec dated Oct 28, 2026. The code is in `lib/prioriti
 
 The area bars in the reports still blend the daily ratings with the review, as an overall picture. Only the review ratings decide the priorities.
 
+## Messages from coaches
+
+**Messages** in the coach menu lets a coach send a message to:
+- one person, or people they pick
+- all their participants in a program now
+- everyone quiet for 2+ days
+- everyone in a particular program
+
+A head coach can reach everyone. A coach can reach only their own participants.
+
+The message shows at the top of the participant's **Today** screen until they tap **Got it**, and stays in their **Messages** list (from the Me page). It can also be emailed. The coach sees who has read it, can message the ones who haven't, or can take it back. The orange **Nudge** tag on the Participants list (quiet for 2+ days) opens a message to that person.
+
 ## Life lessons and actions (Days 8–14)
 
 The 44 life lessons from the *Life Audit 360 Complete Developer Content Master* (Nov 21, 2026) are loaded into the 14-day program the first time the app starts (`lib/lessons-data.json`, `lib/lessons.js`). Each lesson has:

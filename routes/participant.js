@@ -1,13 +1,14 @@
 'use strict';
 // The participant phone app (/m): today's forms, past days, photos, progress, analyses, priorities, plan, profile.
 // Everything follows the person's program (D): its length, forms, phases, analyses and results.
-const { html, raw, dateFmt, firstName } = require('../lib/html');
+const { html, raw, dateFmt, dateTimeFmt, firstName } = require('../lib/html');
 const { phone, icon, csrfField, formBody, dayStrip, answersView } = require('../lib/views');
 const { HttpError } = require('../lib/http');
 const P = require('../lib/program');
 const R = require('../lib/report');
 const Pr = require('../lib/priorities');
 const LS = require('../lib/lessons');
+const CM = require('../lib/messages');
 const auth = require('../lib/auth');
 const { str, ZONES } = require('../lib/site');
 
@@ -84,6 +85,9 @@ ${v.url ? (v.kind === 'video' ? embed(v.url) : html`<p><a class="btn wide" href=
 <form method="post" action="/m/videos/${v.id}/watched">${csrfField(ctx)}${v.watched_at ? html`<input type="hidden" name="undo" value="1"><button class="btn small ghost">${icon('check')} Done</button>` : html`<button class="btn small">${v.kind === 'video' ? 'Mark as watched' : 'Mark as done'}</button>`}</form></article>`;
 }
 
+/** A message from the coach. back: where "Got it" returns to. */
+const coachCard = (ctx, m, back = '/m') => html`<section class="card message from-coach ${m.seen_at ? 'read' : ''}"><p class="eyebrow">${icon('notes')} From ${m.sender_name || 'your coach'} · ${dateTimeFmt(m.created_at, ctx.user.timezone)}</p><h3>${m.title}</h3><p class="prewrap">${m.body}</p>${m.link ? html`<p><a class="btn small" href="${m.link}" target="_blank" rel="noopener">Open</a></p>` : ''}${m.seen_at ? '' : html`<form method="post" action="/m/inbox/${m.id}/seen">${csrfField(ctx)}<input type="hidden" name="back" value="${back}"><button class="btn small primary">Got it</button></form>`}</section>`;
+
 const STATUS_CLS = { todo: 'todo', doing: 'doing', done: 'done', skip: 'skip' };
 /** A lesson in the plan list: number, title, how it's tracked and where they are with it. */
 function lessonRow(db, e, v) {
@@ -152,11 +156,12 @@ module.exports = (r, { db }) => {
     const { e, pos, map, D } = mine(ctx);
     const name = firstName(ctx.user.name);
     if (!e) {
-      return ctx.html(phone(ctx, { title: 'Today', tab: 'today', body: html`<section class="card"><h2>Hi ${name}</h2><p>Your coach hasn’t started your program yet. You’ll see Day 1 here as soon as they do.</p></section>${INSTALL}` }));
+      return ctx.html(phone(ctx, { title: 'Today', tab: 'today', body: html`${CM.unseenFor(db, ctx.user.id).map((m) => coachCard(ctx, m))}<section class="card"><h2>Hi ${name}</h2><p>Your coach hasn’t started your program yet. You’ll see Day 1 here as soon as they do.</p></section>${INSTALL}` }));
     }
     if (!pos.started) {
       return ctx.html(phone(ctx, { title: 'Today', tab: 'today', hero: true, body: html`
 <section class="hero"><div class="hero-text"><p class="eyebrow">${D.name}</p><h1>Starts<br><span>${dateFmt(e.start_date, 'dow')}</span></h1><p>Hi ${name}. Your ${D.PROGRAM_DAYS} days begin soon.</p></div></section>
+${CM.unseenFor(db, ctx.user.id).map((m) => coachCard(ctx, m))}
 <section class="card"><h3>How it works</h3>${D.description ? html`<p>${D.description}</p>` : ''}<ol class="how">${D.phases.map((p) => html`<li><b>${span(p.from, p.to)}: ${p.name}.</b> ${p.tip}</li>`)}${D.analyses.map((a) => html`<li><b>Day ${a.day}: ${a.label}.</b> ${a.title || ''}</li>`)}</ol></section>
 ${INSTALL}`,
       }));
@@ -180,10 +185,12 @@ ${INSTALL}`,
     const doneAnalyses = D.analyses.filter((a) => pos.day >= a.day);
     const last = D.analyses[D.analyses.length - 1];
     const msgs = Rules.messagesFor(db, e);
+    const fromCoach = CM.unseenFor(db, ctx.user.id);
 
     ctx.html(phone(ctx, { title: 'Today', tab: 'today', hero: true, body: html`
 <section class="hero"><div class="hero-text"><p class="eyebrow">${pos.finished ? 'Program complete' : dateFmt(pos.today, 'dow')}</p><h1>${pos.finished ? html`${D.PROGRAM_DAYS} <span>days done</span>` : html`Day ${day}<span>of ${D.PROGRAM_DAYS}</span>`}</h1><p>${phase.name}</p></div></section>
 ${ctx.query.welcome ? html`<section class="card welcome"><h2>You’re in, ${name}!</h2><p>Each day, open Life Audit 360 and fill in that day’s check-in. It only takes a few minutes.</p></section>${INSTALL}` : ''}
+${fromCoach.map((m) => coachCard(ctx, m))}
 ${msgs.map((m) => html`<section class="card message"><h3>${icon('notes')} ${m.title}</h3><p class="prewrap">${m.text}</p>${m.link ? html`<p><a class="btn small" href="${m.link}" target="_blank" rel="noopener">Open</a></p>` : ''}<form method="post" action="/m/messages/${m.id}/seen">${csrfField(ctx)}<button class="link">Got it</button></form></section>`)}
 <div class="strip-wrap">${dayStrip(map, pos, { link: (d) => `/m/day/${d}` })}</div>
 
@@ -463,6 +470,17 @@ ${L.questions.map((q, i) => html`<label class="fld"><span>${q}</span><textarea n
     ctx.redirect(`/m/lessons/${v.id}`);
   }, O);
 
+  // ---------------------------------------------------------------- Messages from the coach
+  r.get('/m/inbox', (ctx) => {
+    const list = CM.allFor(db, ctx.user.id);
+    ctx.html(phone(ctx, { title: 'Messages', back: '/m/me', tab: 'me', body: list.length ? list.map((m) => coachCard(ctx, m, '/m/inbox'))
+      : html`<div class="empty">${icon('notes')}<p>No messages yet.</p></div>` }));
+  }, O);
+  r.post('/m/inbox/:id/seen', (ctx) => {
+    CM.markSeen(db, Number(ctx.params.id), ctx.user.id);
+    ctx.redirect(ctx.body.back === '/m/inbox' ? '/m/inbox' : '/m');
+  }, O);
+
   r.post('/m/videos/:id/watched', (ctx) => {
     const { e } = mine(ctx);
     const v = db.get('SELECT id FROM videos WHERE id=?', Number(ctx.params.id));
@@ -480,6 +498,7 @@ ${L.questions.map((q, i) => html`<label class="fld"><span>${q}</span><textarea n
     ctx.html(phone(ctx, { title: 'My settings', tab: 'me', body: html`
 <section class="card me"><h2>${u.name}</h2>
 ${coach ? html`<p>Your coach: <b>${coach.name}</b> · <a href="mailto:${coach.email}">${coach.email}</a></p>` : ''}
+${CM.allFor(db, u.id).length ? html`<p><a class="btn small ghost" href="/m/inbox">${icon('notes')} Messages from your coach (${CM.allFor(db, u.id).length})</a></p>` : ''}
 ${e ? html`<p class="muted">${pos.D.name}: ${dateFmt(e.start_date)} – ${dateFmt(pos.endDate)}</p>` : ''}</section>
 ${require('./settings').settingsBody(ctx, u)}
 ${INSTALL}
