@@ -3,7 +3,7 @@
 Life audit programs: the 14-day Life Audit plus any others you build in Admin → Programs. Participants log their days on their phone; coaches see everyone's answers, photos and analysis on a desktop dashboard.
 
 - **Days 1–7, Document, don't change.** Each day the participant fills in **Daily Audit Part 1** (check-in, movement, nutrition, hydration) and **Part 2** (phone, habits, sleep, environment, daily reflection), and photographs what they eat and drink. On Day 7 they also fill in the **End of Week Review** (Parts 1 and 2).
-- **Day 7 analysis and priorities.** Anything rated 3 or higher on the review is eligible for support. The app recommends up to three areas, and the participant confirms them or swaps in another eligible area. See *Week 2 priorities* below.
+- **Day 7 analysis and priorities.** Anything rated 3 (Fair) or lower on the review is eligible for support. The app recommends up to three areas, and the participant confirms them or swaps in another eligible area. See *Week 2 priorities* below.
 - **Days 8–14, Make the change.** Videos, prompts and tools for the confirmed priorities, down to the specific challenges they flagged. They keep logging the same way.
 - **Day 14 analysis.** The same report again, with Week 1 and Week 2 side by side.
 
@@ -21,14 +21,14 @@ It's built the same way as Event Master Plus: one Node.js program with **nothing
 
 This follows the developer spec dated Oct 28, 2026. The code is in `lib/priorities.js`.
 
-1. **Rating:** every End of Week Review question gets a rating from 1 to 5. A rating of **3, 4 or 5 makes that challenge eligible** for support. Ratings of 1 and 2 are recorded but never trigger anything.
+1. **Rating:** every End of Week Review question gets a rating from 1 to 5. A rating of **1, 2 or 3 (Fair or lower) makes that item eligible** for support. Ratings of 4 and 5 are recorded but never trigger anything.
 2. **Ranking:** questions are grouped into the eight areas. Eligible areas are ranked by:
-   - their **highest single rating** first
-   - then **how many questions were rated 3–5**
+   - their **lowest single rating** first
+   - then **how many questions were rated 1–3**
    - then the participant's **stated priorities** (the "top three priorities" question on the review)
    - and, if still tied, the area's daily challenge average, then a fixed area order
 3. **Recommendation:** the app recommends **up to three** areas. If only one or two qualify, only those are recommended. If none qualify, there's no corrective plan.
-4. **Confirm or swap:** on Day 7, once every review question is rated, the participant confirms the recommendation or swaps an area for another eligible one. The rules: no duplicates, no more than three, and only areas rated 3 or higher. The same priorities stay in place for all of Days 8–14. They can change them until Day 8 starts, and the Day 7 review locks once they confirm. A coach can adjust them under the same rules.
+4. **Confirm or swap:** on Day 7, once every review question is rated, the participant confirms the recommendation or swaps an area for another eligible one. The rules: no duplicates, no more than three, and only areas rated 3 or lower. The same priorities stay in place for all of Days 8–14. They can change them until Day 8 starts, and the Day 7 review locks once they confirm. A coach can adjust them under the same rules.
 5. **What's stored:**
    - every question's rating, area and eligibility
    - the area ranking
@@ -36,7 +36,7 @@ This follows the developer spec dated Oct 28, 2026. The code is in `lib/prioriti
    - the **final confirmed choice**, with who confirmed it and when
 
    The recommendations are kept separately from the final choice, so the two can be compared later.
-6. **Week 2 content:** the coach's **Week 2 content** library holds videos, prompts and tools. Each item is either for a whole area or for **one specific challenge**. A participant sees the items for their confirmed areas: whole-area items, plus items for the challenges *they* rated 3 or higher. Nothing is listed twice. The library shows which challenges still have no content of their own, so the challenge-to-resource map can be filled in over time.
+6. **Week 2 content:** the coach's **Week 2 content** library holds videos, prompts and tools. Each item is either for a whole area or for **one specific challenge**. A participant sees the items for their confirmed areas: whole-area items, plus items for the items *they* rated 3 or lower. Nothing is listed twice. The library shows which challenges still have no content of their own, so the challenge-to-resource map can be filled in over time.
 
 The area bars in the reports still blend the daily ratings with the review, as an overall picture. Only the review ratings decide the priorities.
 
