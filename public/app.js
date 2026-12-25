@@ -20,6 +20,19 @@
     const hide = e.target.closest('[data-install-hide]');
     if (hide) { try { localStorage.setItem('la-install-hide', '1'); } catch (err) { /* private mode */ } $$('[data-install]').forEach((x) => x.remove()); }
   });
+  // ---------- Daily Life Audit Score: the average of every rating answered on the form, live
+  $$('[data-dlas]').forEach((bar) => {
+    const form = bar.closest('form');
+    const update = () => {
+      const groups = $$('[data-rating]', form).filter((g) => !g.closest('[hidden]'));
+      const vals = groups.map((g) => { const c = $('input:checked', g); return c ? Number(c.value) : null; }).filter((v) => v != null);
+      $('[data-dlas-score]', bar).textContent = vals.length ? (vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1) : '—';
+      $('[data-dlas-count]', bar).textContent = `${vals.length} of ${groups.length} ratings answered`;
+    };
+    form.addEventListener('change', update);
+    update();
+  });
+
   // ---------- stay in place after saving
   // When a form posts and the page comes back to the same address (e.g. saving a section in the program
   // builder), scroll back to that form instead of the top, and float the "Saved" message where it can be seen.

@@ -13,7 +13,7 @@
   --ok-bg: #e6f6ec; --ok-ink: #135c32; --err-bg: #fde7e7; --err-ink: #8f1d1d; --err-line: #f3c9c9;
   --warn-bg: #fff4e0; --warn-ink: #7a4d06; --peach: #ffe9d9; --peach-ink: #a3410c; --amber: #ffe1b8; --amber-line: #f4c27a; --missed-line: #e7b3a5;
   --info-bg: #f5f8ff; --info-line: #b7c6f2; --neutral-bg: #eef0f6; --prev-line: #9b90a5;
-  --l1: #2f9e5b; --l2: #8cbf3f; --l3: #e9b53a; --l4: #ec7a2b; --l5: #d33a2c;
+  --l1: #d33a2c; --l2: #ec7a2b; --l3: #e9b53a; --l4: #8cbf3f; --l5: #2f9e5b;   /* 1 = Very Poor (red) … 5 = Excellent (green) */
   --radius: 14px; --shadow: 0 1px 2px rgba(23, 19, 28, .06), 0 6px 20px rgba(23, 19, 28, .06);
   --head: 'Oswald', 'Arial Narrow', 'Roboto Condensed', sans-serif;
   --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -656,3 +656,18 @@ img, video, iframe, canvas, svg { max-width: 100%; }
 .pick-person small { color: var(--muted); }
 .head-state .btn { margin-bottom: 6px; }
 .pick-person .pill { width: max-content; }
+
+/* ---------------------------------------------------------------- Life Audit Rating Scale */
+.scale-key { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 2px 0 8px; font-weight: 600; }
+.dlas { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; margin: 16px 0 4px; border-left: 4px solid var(--sun); }
+.dlas > span { font-weight: 700; }
+.dlas b { font-size: 22px; grid-row: span 2; }
+.dlas small { color: var(--muted); }
+.balance { display: grid; gap: 10px; }
+.balance-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.balance-head b { font-size: 34px; line-height: 1; }
+.balance-bars { display: grid; grid-template-columns: repeat(var(--n, 14), minmax(0, 1fr)); gap: 3px; align-items: end; height: 70px; }
+.balance-bars span { display: block; border-radius: 4px 4px 0 0; min-height: 3px; }
+.balance-days { display: grid; grid-template-columns: repeat(var(--n, 14), minmax(0, 1fr)); gap: 3px; font-size: 10px; color: var(--muted); text-align: center; }
+.l1-text { color: var(--l1); } .l2-text { color: var(--l2); } .l3-text { color: var(--l3); } .l4-text { color: var(--l4); } .l5-text { color: var(--l5); }
+.balance-bars .bal-bar { display: block; border-radius: 4px 4px 0 0; min-height: 3px; align-self: end; }

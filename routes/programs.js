@@ -187,10 +187,10 @@ ${[...(def.areas || []), {}].map((a, i) => html`<tr><td><input name="label[]" va
 <td>${a.key ? (used(a.key) ? html`<small class="muted">in use</small>` : html`<input type="checkbox" name="remove[]" value="${i}" aria-label="Remove">`) : ''}</td></tr>`)}</tbody></table></div>
 <p class="hint">The key never changes once made, so renaming a category keeps everyone’s answers and content attached to it. Categories used by a section or question can’t be removed.</p>
 <button class="btn">Save categories</button></form>
-<form method="post" action="${base}/scale" class="panel">${csrfField(ctx)}<h3>The 1–5 scale <small>shown above review forms</small></h3>
+<form method="post" action="${base}/scale" class="panel">${csrfField(ctx)}<h3>Life Audit Rating Scale <small>shown above review forms</small></h3>
 <div class="table-wrap"><table class="list edit"><thead><tr><th>Rating</th><th>Name</th><th>Meaning</th></tr></thead><tbody>
 ${(def.scale && def.scale.levels ? def.scale.levels : F.BUILTIN.scale.levels).map((l) => html`<tr><td><span class="dot d${l.n}">${l.n}</span></td><td><input name="label[]" value="${l.label}" maxlength="30"></td><td><input name="desc[]" value="${l.desc || ''}" maxlength="80"></td></tr>`)}</tbody></table></div>
-<p class="hint">1 always means “not a challenge” and 5 the hardest. Questions where 5 is good (like sleep quality) are flipped when scoring.</p><button class="btn">Save scale</button></form>`;
+<p class="hint">One scale for every rating: the number is how well someone is doing. 1 is always Very Poor (the least desirable outcome) and 5 always Excellent (the most).</p><button class="btn">Save scale</button></form>`;
   }
   r.post('/admin/programs/:id/areas', (ctx) => change(ctx, `/admin/programs/${ctx.params.id}?s=categories`, (def) => {
     const b = ctx.body; const rm = arr(b.remove).map(Number);
@@ -281,7 +281,7 @@ ${(f.sections || []).map((sec, si) => html`<section class="panel builder-sec"><f
 <div class="fld span2"><span>When to answer <em>tick each time of day these questions are asked; leave all unticked for once a day</em></span>
 <div class="times-pick">${F.TIMES.map(([k, l]) => html`<label class="check"><input type="checkbox" name="times[]" value="${k}"${chk((sec.times || []).includes(k))}> ${l}</label>`)}</div></div>
 <div class="span2 inline"><button class="btn small">Save section</button>${si ? html`<button class="btn small ghost" name="move" value="-1">Move up</button>` : ''}${si < f.sections.length - 1 ? html`<button class="btn small ghost" name="move" value="1">Move down</button>` : ''}${f.sections.length > 1 ? html`<button class="btn small ghost danger" name="remove" value="1" data-confirm="Remove the section “${sec.title}” and its ${(sec.fields || []).length} questions?">Remove section</button>` : ''}</div></form>
-<table class="list qlist"><tbody>${(sec.fields || []).map((q, qi) => html`<tr data-href="${base}/q/${si}/${qi}"><td><a href="${base}/q/${si}/${qi}"><b>${q.label || q.key}</b></a><small>${TYPE[q.type] || q.type}${q.type === 'grid' ? ` · ${q.rows.length} rows${!(sec.times || []).length && q.cols.length > 1 ? ` × ${q.cols.length}` : ''}${q.rateAll ? ' · review ratings' : ''}` : ''}${(sec.times || []).length ? (q.once ? ' · once a day' : ` · at ${sec.times.length} time${sec.times.length === 1 ? '' : 's'}`) : ''}${q.optional ? ' · optional' : ''}${q.good ? ' · 5 is good' : ''}${q.challenge ? ' · challenge rating' : ''}${q.showIf ? ` · only if ${q.showIf.key} = ${q.showIf.eq}` : ''}${q.noScore ? ' · not scored' : q.area && q.area !== sec.area ? ` · counts toward ${q.area}` : ''}</small></td>
+<table class="list qlist"><tbody>${(sec.fields || []).map((q, qi) => html`<tr data-href="${base}/q/${si}/${qi}"><td><a href="${base}/q/${si}/${qi}"><b>${q.label || q.key}</b></a><small>${TYPE[q.type] || q.type}${q.type === 'grid' ? ` · ${q.rows.length} rows${!(sec.times || []).length && q.cols.length > 1 ? ` × ${q.cols.length}` : ''}${q.rateAll ? ' · review ratings' : ''}` : ''}${(sec.times || []).length ? (q.once ? ' · once a day' : ` · at ${sec.times.length} time${sec.times.length === 1 ? '' : 's'}`) : ''}${q.optional ? ' · optional' : ''}${q.challenge ? ' · main rating' : ''}${q.showIf ? ` · only if ${q.showIf.key} = ${q.showIf.eq}` : ''}${q.noScore ? ' · not scored' : q.area && q.area !== sec.area ? ` · counts toward ${q.area}` : ''}</small></td>
 <td class="actions"><form method="post" action="${base}/q/${si}/${qi}/move">${csrfField(ctx)}${qi ? html`<button class="link" name="dir" value="-1" title="Move up">↑</button>` : ''}${qi < sec.fields.length - 1 ? html`<button class="link" name="dir" value="1" title="Move down">↓</button>` : ''}</form></td></tr>`)}</tbody></table>
 <form method="post" action="${base}/q/${si}/new" class="inline add-q">${csrfField(ctx)}<input name="label" required maxlength="200" placeholder="New question…"><select name="type">${TYPES.map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select><button class="btn small">${icon('plus')} Add question</button></form></section>`)}
 <form method="post" action="${base}/sections" class="panel inline">${csrfField(ctx)}<input name="title" required maxlength="80" placeholder="New section title…"><button class="btn">${icon('plus')} Add section</button></form>
@@ -335,8 +335,7 @@ ${(f.sections || []).map((sec, si) => html`<section class="panel builder-sec"><f
     const type = TYPE[ctx.body.type] ? ctx.body.type : 'scale';
     const q = { key: uniqueKey(label, sec.fields.map((x) => x.key), 'q'), type, label };
     if (type === 'single' || type === 'multi') q.options = ['Option 1', 'Option 2'];
-    if (type === 'scale') Object.assign(q, { lo: 'Not a challenge', hi: 'Severe' });
-    if (type === 'grid') Object.assign(q, { cols: [['v', '']], rows: [{ key: 'item_1', label: 'Item 1' }], lo: 'Not at all', hi: 'Severe', rateAll: f.kind === 'review' });
+    if (type === 'grid') Object.assign(q, { cols: [['v', '']], rows: [{ key: 'item_1', label: 'Item 1' }], rateAll: f.kind === 'review' });
     sec.fields.push(q);
     save(p, def);
     ctx.redirect(`/admin/programs/${p.id}/forms/${f.key}/q/${si}/${sec.fields.length - 1}`);
@@ -368,17 +367,16 @@ ${(f.sections || []).map((sec, si) => html`<section class="panel builder-sec"><f
 <label class="fld"><span>Counts toward</span>${areaSelect(def, 'area', q.noScore ? '-' : q.area || '', { inherit: `The section’s category (${(def.areas.find((a) => a.key === sec.area) || {}).label || '—'})` })}</label>
 <label class="check"><input type="checkbox" name="optional" value="1"${chk(q.optional)}> Optional (not needed to finish the form)</label>
 ${timed ? html`<label class="check span2"><input type="checkbox" name="once" value="1"${chk(q.once)}> Ask once a day, not at each time (this section is answered ${sec.times.map((t) => F.TIME_LABEL[t]).join(', ')})</label>` : ''}
-${q.type === 'single' || q.type === 'multi' ? html`<label class="fld span2"><span>Answer choices <em>one per line${q.type === 'single' ? '. To score a choice for its category, add “ = 1” to “ = 5” (5 = hardest), e.g. “Very difficult = 5”' : ''}</em></span><textarea name="options" rows="7">${opts}</textarea></label>
+${q.type === 'single' || q.type === 'multi' ? html`<label class="fld span2"><span>Answer choices <em>one per line${q.type === 'single' ? '. To score a choice for its category, add “ = 1” to “ = 5” (1 = Very Poor, 5 = Excellent), e.g. “Very good = 5”' : ''}</em></span><textarea name="options" rows="7">${opts}</textarea></label>
 <label class="check"><input type="checkbox" name="other" value="1"${chk(q.other)}> Add “Other” with a box to write in</label>
 ${q.type === 'multi' ? html`<label class="fld"><span>Most they can pick <em>blank = any</em></span><input type="number" name="max" value="${q.max || ''}" min="1" max="20" class="num"></label>` : ''}` : ''}
-${q.type === 'scale' ? html`<label class="fld"><span>What 1 means</span><input name="lo" value="${q.lo || ''}" maxlength="60"></label><label class="fld"><span>What 5 means</span><input name="hi" value="${q.hi || ''}" maxlength="60"></label>
-<label class="check"><input type="checkbox" name="good" value="1"${chk(q.good)}> 5 is good (flipped when scoring, like sleep quality)</label>
-<label class="check"><input type="checkbox" name="challenge" value="1"${chk(q.challenge)}> Highlight as the section’s “how much of a challenge” rating</label>` : ''}
-${q.type === 'grid' ? html`<label class="fld span2"><span>Rows <em>one per line: Label | what 1 means | what 5 means | good (optional; add “good” where 5 is good)</em></span><textarea name="rows" rows="7">${q.rows.map((x) => [x.label, x.lo || '', x.hi || '', x.good ? 'good' : ''].join(' | ').replace(/( \| )+$/, '')).join('\n')}</textarea></label>
+${q.type === 'scale' ? html`<p class="hint span2">Life Audit Rating Scale: 1 = Very Poor, 5 = Excellent. Word the question so 5 is the good outcome (“How calm and relaxed did you feel?”, not “How stressed were you?”).</p>
+<label class="check"><input type="checkbox" name="challenge" value="1"${chk(q.challenge)}> Highlight as the section’s main rating</label>` : ''}
+${q.type === 'grid' ? html`<label class="fld span2"><span>Rows <em>one per line, each rated 1 = Very Poor to 5 = Excellent, so word each as the good outcome (“Managing stress”, not “Stress”)</em></span><textarea name="rows" rows="7">${q.rows.map((x) => x.label).join('\n')}</textarea></label>
 ${timed && !q.once ? html`<p class="hint span2">Each row is rated at each time this section is answered (${sec.times.map((t) => F.TIME_LABEL[t]).join(', ')}). Change the times on the section.</p>`
     : html`<label class="fld"><span>Columns</span><select name="colmode"><option value="one"${sel(colMode === 'one')}>One rating per row</option><option value="custom"${sel(colMode === 'custom')}>My own (below)</option></select></label>
 <label class="fld"><span>My own columns <em>one per line</em></span><textarea name="cols" rows="3">${colMode === 'custom' ? q.cols.map(([, l]) => l).join('\n') : ''}</textarea></label>`}
-<label class="fld"><span>What 1 means <em>default for rows</em></span><input name="lo" value="${q.lo || ''}" maxlength="60"></label><label class="fld"><span>What 5 means</span><input name="hi" value="${q.hi || ''}" maxlength="60"></label>
+
 <label class="check span2"><input type="checkbox" name="rateAll" value="1"${chk(q.rateAll)}> Review ratings: each row is a challenge that analyses use and that can make its category a priority${f.kind === 'review' ? '' : ' (only used on review forms)'}</label>` : ''}
 ${triggers.length ? html`<label class="fld"><span>Only show if</span><select name="si_key"><option value="">Always show</option>${triggers.map((x) => html`<option value="${x.key}"${sel(q.showIf && q.showIf.key === x.key)}>${x.label}</option>`)}</select></label>
 <label class="fld"><span>…is answered</span><input name="si_eq" value="${q.showIf ? q.showIf.eq : 'Yes'}" maxlength="100"></label>` : ''}
@@ -419,25 +417,23 @@ ${triggers.length ? html`<label class="fld"><span>Only show if</span><select nam
       if (type === 'multi' && int(b.max, 1, 20, null)) n.max = int(b.max, 1, 20, null);
     }
     if (type === 'scale') {
-      n.lo = str(b.lo, 60) || q.lo || 'Not a challenge'; n.hi = str(b.hi, 60) || q.hi || 'Severe';
-      if (b.good) n.good = true; if (b.challenge) n.challenge = true;
+      if (b.challenge) n.challenge = true;
     }
     if (type === 'grid') {
       const oldRows = q.rows || [];
       const rows = [];
-      for (const l of lines(b.rows != null ? b.rows : '', 40)) {
-        const [label, lo, hi, good] = l.split('|').map((x) => x.trim());
-        if (!label) continue;
-        const prev = oldRows.find((x) => x.label === label);
-        const row = { key: prev ? prev.key : uniqueKey(label, [...oldRows.map((x) => x.key), ...rows.map((x) => x.key)], 'row'), label };
-        if (lo) row.lo = lo; if (hi) row.hi = hi; if (/^good$/i.test(good || '')) row.good = true;
-        rows.push(row);
-      }
+      const labels = lines(b.rows != null ? b.rows : '', 40).map((l) => l.split('|')[0].trim()).filter(Boolean);
+      labels.forEach((label, i) => {
+        // Keep each row's key (answers are saved under it): same label, or a renamed row in the same place
+        const used = rows.map((x) => x.key);
+        const prev = oldRows.find((x) => x.label === label && !used.includes(x.key))
+          || (oldRows[i] && !used.includes(oldRows[i].key) && !labels.includes(oldRows[i].label) && !/^Item \d+$/.test(oldRows[i].label) ? oldRows[i] : null);
+        rows.push({ key: prev ? prev.key : uniqueKey(label, [...oldRows.map((x) => x.key), ...used], 'row'), label });
+      });
       if (!rows.length) { ctx.setFlash('Add at least one row.', 'err'); return ctx.redirect(here); }
       n.rows = rows;
       const own = lines(b.cols, 6);
       n.cols = b.colmode === 'custom' && own.length > 1 ? own.map((l, i) => [uniqueKey(l, [], `c${i}`), l]) : [['v', '']];
-      n.lo = str(b.lo, 60) || 'Not at all'; n.hi = str(b.hi, 60) || 'Severe';
       if (b.rateAll) n.rateAll = true;
     }
     if (b.si_key && sec.fields.some((x) => x.key === b.si_key && x !== q)) n.showIf = { key: b.si_key, eq: str(b.si_eq, 100) || 'Yes' };
@@ -480,13 +476,13 @@ ${[...D.analyses, {}].map((a, i) => html`<tr><td><input name="label[]" value="${
 <form method="post" action="${base}/priorities" class="panel form-grid">${csrfField(ctx)}<h3 class="span2">${icon('target')} Priorities and content</h3>
 <label class="check span2"><input type="checkbox" name="enabled" value="1"${chk(pri.enabled)}> Turn review ratings into priorities that pick each person’s content</label>
 <label class="fld"><span>From the review on</span><select name="analysis">${D.analyses.map((a) => html`<option value="${a.key}"${sel(pri.analysis === a.key)}>${a.label} (day ${a.day})</option>`)}</select></label>
-<label class="fld"><span>Ratings that count <em>this or higher</em></span><select name="threshold">${[1, 2, 3, 4, 5].map((n) => html`<option${sel(pri.threshold === n)}>${n}</option>`)}</select></label>
+<label class="fld"><span>Ratings that count <em>this or lower</em></span><select name="threshold">${[1, 2, 3, 4, 5].map((n) => html`<option${sel(pri.threshold === n)}>${n}</option>`)}</select></label>
 <label class="fld"><span>How many priorities</span><input type="number" name="max" value="${pri.max}" min="1" max="8" class="num"></label>
 <label class="fld"><span>Content unlocks on day <em>blank = the day after the review</em></span><input type="number" name="unlockDay" value="${pri.unlockDay || ''}" min="1" max="${def.days}" class="num" placeholder="auto"></label>
 <label class="fld"><span>Name of their content page</span><input name="contentLabel" value="${pri.contentLabel || 'Your plan'}" maxlength="40"></label>
 <label class="fld"><span>Tie-breaker question <em>their own top picks</em></span><select name="statedQuestion"><option value="">None</option>${choiceQs.map((q) => html`<option value="${q.name}"${sel(pri.statedQuestion === q.name)}>${q.label}</option>`)}</select></label>
 <label class="check span2"><input type="checkbox" name="confirm" value="1"${chk(pri.confirm !== false)}> Participants confirm or swap their priorities (otherwise the recommendation is used as is)</label>
-<p class="hint span2">Priorities rank categories by their highest review rating, then how many were rated at the threshold or higher, then the tie-breaker. Content for each category and challenge is added under Content.</p>
+<p class="hint span2">Priorities rank categories by their lowest review rating, then how many were rated at the threshold or lower, then the tie-breaker. Content for each category and challenge is added under Content.</p>
 <div class="span2"><button class="btn">Save priorities</button></div></form>
 
 <div class="cols"><section class="panel"><h3>${icon('alert')} Coach alerts <small>on the participant’s page and the list</small></h3>${ruleList('alert', res.alerts)}${ruleForm('alert')}</section>

@@ -40,6 +40,20 @@ This follows the developer spec dated Oct 28, 2026. The code is in `lib/prioriti
 
 The area bars in the reports still blend the daily ratings with the review, as an overall picture. Only the review ratings decide the priorities.
 
+## Life Audit Rating Scale
+
+Every rating in every program uses one scale, where the number is how well someone is doing: **1 = Very Poor, 2 = Poor, 3 = Fair, 4 = Good, 5 = Excellent**. Every question is worded so 5 is the good outcome ("How calm and relaxed did you feel?", not "How stressed were you?"). Every rating shows the same labels: 1 = Very Poor, 5 = Excellent.
+
+- **Daily Life Audit Score:** the average of a day's ratings. It's shown live under each daily form.
+- **Life Domain Score:** the score for one category, from its daily ratings blended with the review.
+- **Life Balance Index:** the running average of every Daily Life Audit Score so far. It's shown on Progress and on the coach Overview, with a bar per day.
+- **Priorities:** review items rated at or below the threshold (3, Fair) make a category eligible. Categories are ranked by their lowest rating.
+
+When the scale changed (Dec 2026), each database converted itself once on start-up (`lib/scale.js`):
+- saved ratings were flipped (1↔5, 2↔4)
+- programs, rules and saved priorities were converted
+- the approved wording was published as a new version of the 14-day program for everyone in it
+
 ## Messages from coaches
 
 **Messages** in the coach menu lets a coach send a message to:
@@ -81,7 +95,7 @@ The 14-day program is now **one program in a list**. Super admins build more in 
 
 - **Basics:** name, length (1–365 days), description, daily photos on or off, and **phases** (stretches of days with their own heading, tip and "remember" list).
 - **Categories and scale:** the categories that scores, priorities and content are grouped by, and what 1–5 means.
-- **Forms and questions:** daily forms and review forms, each scheduled on a range of days and/or specific days. Forms have sections; sections have questions: pick one (choices can carry a 1–5 score), pick any, yes/no, 1–5 rating (where 5 can mean good), ratings table, clock time and written answer. There's also "only show if…". Every question has a live preview, and **Preview** shows any form, any day, in a phone frame.
+- **Forms and questions:** daily forms and review forms, each scheduled on a range of days and/or specific days. Forms have sections; sections have questions: pick one (choices can carry a 1–5 score), pick any, yes/no, 1–5 rating, ratings table, clock time and written answer. There's also "only show if…". Every question has a live preview, and **Preview** shows any form, any day, in a phone frame.
 - **When to answer (per section):** tick **When you awake**, **Mid day** and/or **End of day**. The section's questions are asked once for each ticked time, as tabs on the phone. A time that isn't ticked doesn't appear. Leave all three unticked to ask once a day. A question can be set to "Ask once a day" inside a timed section.
 - **Results:** what happens with the answers:
   - **Analyses:** a report on a set day covering a stretch of days, optionally compared with an earlier one. Scores and charts can be turned off.

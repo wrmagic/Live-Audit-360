@@ -27,7 +27,7 @@ function itemForm(ctx, D, v = {}) {
 <label class="fld span2"><span>Who it’s for</span><select name="target" required><option value="">Choose an area or a specific challenge…</option>${D.AREAS.map((a) => html`<optgroup label="${a.label}">
 <option value="area:${a.key}"${target === `area:${a.key}` ? raw(' selected') : ''}>Whole area: ${a.label}</option>
 ${D.reviewQs.filter((q) => q.area === a.key).map((q) => html`<option value="q:${q.key}"${target === `q:${q.key}` ? raw(' selected') : ''}>Challenge: ${q.label}</option>`)}</optgroup>`)}</select></label>
-<p class="hint span2">A whole-area item goes to everyone with that priority. A challenge item only goes to people who rated that challenge ${D.priorities.threshold || 3} or higher.</p>
+<p class="hint span2">A whole-area item goes to everyone with that priority. A challenge item only goes to people who rated that item ${D.priorities.threshold || 3} or lower.</p>
 <label class="fld span2"><span>Title</span><input name="title" value="${v.title || ''}" required maxlength="140"></label>
 <label class="fld span2"><span>Link <em>required for videos; optional for prompts and tools</em></span><input type="url" name="url" value="${v.url || ''}" placeholder="https://youtu.be/… or https://vimeo.com/…"></label>
 <label class="fld span2"><span>Text <em>the lesson, prompt or instructions; leave a blank line between paragraphs</em></span><textarea name="description" rows="${v.kind === 'lesson' ? 10 : 4}" maxlength="8000">${v.description || ''}</textarea></label>

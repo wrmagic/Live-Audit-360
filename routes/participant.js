@@ -113,8 +113,8 @@ ${s.skipped ? html`<p class="hint">You skipped ${s.skipped}. Skipping is a choic
 /** One selectable area on the confirm screen. */
 function pickCard(c, checked, t = 3) {
   return html`<label class="pick"><input type="checkbox" name="areas[]" value="${c.key}"${checked ? raw(' checked') : ''}>
-<span class="pick-body"><span class="pick-head">${icon(c.icon)}<b>${c.label}</b><span class="dot d${c.highest}">${c.highest}</span></span>
-<small>${c.count} challenge${c.count === 1 ? '' : 's'} rated ${t}–5: ${c.challenges.map((x) => `${x.label} (${x.rating})`).join(', ')}</small></span></label>`;
+<span class="pick-body"><span class="pick-head">${icon(c.icon)}<b>${c.label}</b><span class="dot d${c.lowest}">${c.lowest}</span></span>
+<small>${c.count} item${c.count === 1 ? '' : 's'} rated 1–${t}: ${c.challenges.map((x) => `${x.label} (${x.rating})`).join(', ')}</small></span></label>`;
 }
 
 function priorityCards(pri) {
@@ -199,8 +199,8 @@ ${phase.tip ? html`<p class="tip">${phase.tip}</p>` : ''}
 ${day > (pri.reviewDay || 0) ? priCard : ''}
 ${daily.length || D.photos ? html`<h2 class="list-title">Today</h2><div class="tasks">${daily.map((k) => formCard(D, day, k, got))}${photoCard(ctx, D, e, day)}</div>` : ''}
 ${reviews.length ? html`<h2 class="list-title">Review</h2>${reviewFor ? html`<p class="tip">Rate each area based on ${span(reviewFor.from, reviewFor.to).toLowerCase()}. This builds your ${reviewFor.label}.</p>` : ''}<div class="tasks">${reviews.map((k) => formCard(D, day, k, got))}</div>${day === pri.reviewDay ? html`<div class="tasks after">${priCard}</div>` : ''}` : ''}
-${planOpen && pri.isConfirmed ? html`<h2 class="list-title">${pri.label}</h2>${pri.confirmed.length ? html`<a class="task" href="/m/videos"><span class="task-icon">${icon('target')}</span><span class="task-body"><b>${content.all.length ? (todo.length ? `${todo.length} to do` : 'All caught up') : 'Your plan'}</b><small>${pri.confirmed.map((k) => (D.AREA[k] || {}).short).join(' · ')}</small></span></a>` : html`<p class="tip">Nothing on your review was rated ${pri.ranking.threshold} or higher, so there’s no corrective plan. Keep doing what works.</p>`}` : ''}`}
-${doneAnalyses.filter((a) => a.day < pos.day || pos.finished).slice(-1).map((a) => html`<a class="task report" href="/m/report/${a.key}"><span class="task-icon">${icon('chart')}</span><span class="task-body"><b>Your ${a.label}</b><small>${pri.isConfirmed && pri.confirmed.length && D.priAnalysis && D.priAnalysis.key === a.key ? `Priorities: ${pri.confirmed.map((k) => (D.AREA[k] || {}).short).join(', ')}` : `Biggest challenges: ${report.byKey[a.key].top.map((x) => x.short).join(', ') || '—'}`}</small></span></a>`)}
+${planOpen && pri.isConfirmed ? html`<h2 class="list-title">${pri.label}</h2>${pri.confirmed.length ? html`<a class="task" href="/m/videos"><span class="task-icon">${icon('target')}</span><span class="task-body"><b>${content.all.length ? (todo.length ? `${todo.length} to do` : 'All caught up') : 'Your plan'}</b><small>${pri.confirmed.map((k) => (D.AREA[k] || {}).short).join(' · ')}</small></span></a>` : html`<p class="tip">Nothing on your review was rated ${pri.ranking.threshold} or lower, so there’s no corrective plan. Keep doing what works.</p>`}` : ''}`}
+${doneAnalyses.filter((a) => a.day < pos.day || pos.finished).slice(-1).map((a) => html`<a class="task report" href="/m/report/${a.key}"><span class="task-icon">${icon('chart')}</span><span class="task-body"><b>Your ${a.label}</b><small>${pri.isConfirmed && pri.confirmed.length && D.priAnalysis && D.priAnalysis.key === a.key ? `Priorities: ${pri.confirmed.map((k) => (D.AREA[k] || {}).short).join(', ')}` : `Needs most attention: ${report.byKey[a.key].top.map((x) => x.short).join(', ') || '—'}`}</small></span></a>`)}
 ${behind.length && !pos.finished ? html`<h2 class="list-title">Catch up</h2><div class="behind">${behind.slice(-6).map((d) => html`<a href="/m/day/${d}">Day ${d}<small>${P.dayStatus(map, d, D) === 'partial' ? 'Unfinished' : 'Not started'}</small></a>`)}</div>` : ''}
 ${!pos.finished ? remember(phase) : ''}`,
     }));
@@ -276,8 +276,9 @@ ${formBody(ctx, form, answers, `/m/day/${day}/${key}`, { D })}`,
 ${D.analyses.length ? html`<h2 class="list-title">Your analysis</h2><div class="tasks">
 ${D.analyses.map((a, i) => (pos.day >= a.day ? html`<a class="task report" href="/m/report/${a.key}"><span class="task-icon">${icon(i ? 'trophy' : 'chart')}</span><span class="task-body"><b>${a.label}</b><small>${a.title || span(a.from, a.to)}</small></span></a>`
     : html`<div class="task locked"><span class="task-icon">${icon(i ? 'trophy' : 'chart')}</span><span class="task-body"><b>${a.label}</b><small>Unlocks on Day ${a.day} · ${dateFmt(pos.dateOf(a.day), 'dow')}</small></span></div>`))}</div>` : ''}
+${(() => { const bal = require('../lib/scoring').balance(D, report.answers); return bal.index != null ? html`<h2 class="list-title">Life Balance Index</h2><section class="card">${require('../lib/views').balancePanel(bal, D)}</section>` : ''; })()}
 ${planSummary(db, e, D, { final: pos.day >= D.PROGRAM_DAYS })}
-${cur && cur.logged.length && D.results.scores !== false ? html`<h2 class="list-title">So far</h2><section class="card">${require('../lib/views').areaBars(cur.areas)}<p class="hint">How much of a challenge each area has been (1 = not a challenge, 5 = severe), from your answers so far.</p></section>` : ''}`,
+${cur && cur.logged.length && D.results.scores !== false ? html`<h2 class="list-title">So far</h2><section class="card">${require('../lib/views').areaBars(cur.areas)}<p class="hint">Your Life Domain Scores so far (1 = Very Poor, 5 = Excellent).</p></section>` : ''}`,
     }));
   }, O);
 
@@ -298,12 +299,12 @@ ${cur && cur.logged.length && D.results.scores !== false ? html`<h2 class="list-
     const report = R.build(db, e);
     const pri = priorities(e, pos, report);
     const t = pri.ranking.threshold;
-    if (pos.day < pri.reviewDay) return page(html`<div class="empty">${icon('target')}<p>On <b>Day ${pri.reviewDay}</b> you’ll rate each challenge. Anything rated ${t} or higher can become one of your priorities.</p></div>`);
+    if (pos.day < pri.reviewDay) return page(html`<div class="empty">${icon('target')}<p>On <b>Day ${pri.reviewDay}</b> you’ll rate each area of your life. Anything rated ${t} or lower can become one of your priorities.</p></div>`);
     const rk = pri.ranking;
     const wk = span(pri.unlockDay, D.PROGRAM_DAYS);
     if (pri.isConfirmed) {
       return page(html`<section class="card report-head"><p class="eyebrow">Confirmed</p><h2>Your priorities</h2>
-<p>${pri.confirmed.length ? `You’ll work on these for ${wk.toLowerCase()}, with videos, prompts and tools for the challenges you rated ${t} or higher.` : `Nothing on your review was rated ${t} or higher, so there’s no corrective plan.`}</p></section>
+<p>${pri.confirmed.length ? `You’ll work on these for ${wk.toLowerCase()}, with videos, prompts and tools for the items you rated ${t} or lower.` : `Nothing on your review was rated ${t} or lower, so there’s no corrective plan.`}</p></section>
 ${pri.confirmed.length ? priorityCards(pri) : ''}
 ${pos.day < pri.unlockDay && pri.confirmStep ? html`<form method="post" action="/m/priorities/reopen" class="center gap">${csrfField(ctx)}<button class="btn ghost">Change my priorities</button><p class="hint">You can change them until Day ${pri.unlockDay} starts.</p></form>`
     : html`<p class="hint center gap">Your priorities stay the same for ${wk.toLowerCase()}.</p><p><a class="btn primary wide" href="/m/videos">Open your plan</a></p>`}`);
@@ -320,12 +321,12 @@ ${pos.day < pri.unlockDay && pri.confirmStep ? html`<form method="post" action="
     const none = rk.categories.filter((c) => !c.eligible);
     const err = ctx.query.err ? String(ctx.query.err).slice(0, 120) : '';
     page(html`<section class="card report-head"><p class="eyebrow">Day ${pri.reviewDay}</p><h2>Choose your priorities</h2>
-<p>${n ? html`Based on your review, we recommend <b>${n === 1 ? 'one area' : `${n} areas`}</b>. Keep ${n === 1 ? 'it' : 'them'}, or swap ${n === 1 ? 'it' : 'one'} for another area you rated ${t} or higher. You’ll work on the same priorities for ${wk.toLowerCase()}.` : `Nothing on your review was rated ${t} or higher. That’s great news: there’s nothing to correct, so there are no priorities.`}</p></section>
+<p>${n ? html`Based on your review, we recommend <b>${n === 1 ? 'one area' : `${n} areas`}</b>. Keep ${n === 1 ? 'it' : 'them'}, or swap ${n === 1 ? 'it' : 'one'} for another area you rated ${t} or lower. You’ll work on the same priorities for ${wk.toLowerCase()}.` : `Nothing on your review was rated ${t} or lower. That’s great news: there’s nothing to correct, so there are no priorities.`}</p></section>
 ${err ? html`<p class="flash err">${err}</p>` : ''}
 <form method="post" action="/m/priorities" data-pick="${n}">${csrfField(ctx)}
 ${n ? html`<h2 class="list-title">Recommended</h2><div class="picks">${rec.map((c) => pickCard(c, true, t))}</div>
 ${alt.length ? html`<h2 class="list-title">Other areas you can swap in</h2><p class="hint">Uncheck a recommended area, then check one of these.</p><div class="picks">${alt.map((c) => pickCard(c, false, t))}</div>` : ''}` : ''}
-${none.length ? html`<h2 class="list-title">No support needed</h2><p class="hint">Nothing in these areas was rated ${t} or higher.</p><div class="nopick">${none.map((c) => html`<span>${icon(c.icon)} ${c.short}${c.highest ? html` <small>highest ${c.highest}</small>` : ''}</span>`)}</div>` : ''}
+${none.length ? html`<h2 class="list-title">No support needed</h2><p class="hint">Nothing in these areas was rated ${t} or lower.</p><div class="nopick">${none.map((c) => html`<span>${icon(c.icon)} ${c.short}${c.lowest ? html` <small>lowest ${c.lowest}</small>` : ''}</span>`)}</div>` : ''}
 <div class="savebar"><button class="btn primary wide" data-pick-submit>${n ? html`Confirm my priorities <span data-pick-count></span>` : 'Continue'}</button></div></form>`);
   }, O);
 
@@ -362,11 +363,11 @@ ${none.length ? html`<h2 class="list-title">No support needed</h2><p class="hint
       return page(html`<div class="empty">${icon('target')}<p>Your plan starts on <b>Day ${pri.unlockDay}</b>, ${dateFmt(pos.dateOf(pri.unlockDay), 'dow')}. After your Day ${pri.reviewDay} review you’ll have up to ${pri.ranking.max} priorities, and your videos, prompts and tools come from those.</p>${pos.day >= pri.reviewDay && pri.confirmStep ? html`<p><a class="btn primary" href="/m/priorities">Your priorities</a></p>` : ''}</div>`);
     }
     if (!pri.isConfirmed) return page(html`<div class="empty">${icon('target')}<p>${pri.confirmStep ? 'Confirm your priorities to see your plan.' : 'Finish your review to see your plan.'}</p>${pri.confirmStep ? html`<p><a class="btn primary" href="/m/priorities">Choose your priorities</a></p>` : ''}</div>`);
-    if (!pri.confirmed.length) return page(html`<div class="empty">${icon('trophy')}<p>Nothing on your review was rated ${pri.ranking.threshold} or higher, so there’s no corrective plan. Keep doing what works and keep logging your days.</p></div>`);
+    if (!pri.confirmed.length) return page(html`<div class="empty">${icon('trophy')}<p>Nothing on your review was rated ${pri.ranking.threshold} or lower, so there’s no corrective plan. Keep doing what works and keep logging your days.</p></div>`);
     const day = Math.min(pos.day, D.PROGRAM_DAYS);
     const c = contentFor(db, D, e, day, pri);
     const hasLessons = c.all.some((v) => v.kind === 'lesson');
-    page(html`<p class="tip">Your priorities for ${span(pri.unlockDay, D.PROGRAM_DAYS).toLowerCase()}. Each one shows the challenges you rated ${pri.ranking.threshold} or higher and what to work on.${hasLessons ? ' Read the lessons and pick the actions that fit your life. You don’t need to do them all: a few you actually do beat many you don’t.' : ''}</p>
+    page(html`<p class="tip">Your priorities for ${span(pri.unlockDay, D.PROGRAM_DAYS).toLowerCase()}. Each one shows the items you rated ${pri.ranking.threshold} or lower and what to work on.${hasLessons ? ' Read the lessons and pick the actions that fit your life. You don’t need to do them all: a few you actually do beat many you don’t.' : ''}</p>
 ${pri.confirmed.map((k, i) => {
     const cat = pri.byKey[k];
     const items = c.byArea[k] || [];

@@ -261,9 +261,10 @@ ${s.e ? html`<div class="person-strip">${dayStrip(s.map, s.pos, { link: (d) => `
     return html`${alertsPanel(ctx, s)}${D.priorities.enabled ? priorityPanel(ctx, s) : ''}<div class="cols">
 ${w ? html`<section class="panel"><h3>${w.label}: days ${w.from}–${Math.min(w.to, s.pos.day)} so far ${w.hasReview ? html`<span class="pill done">Review done</span>` : ''}</h3>
 <ul class="summary">${require('../lib/scoring').summary(w, firstName(s.p.name), ranking && ranking.total ? ranking : null, ranking ? ranking.threshold : 3).map((l) => html`<li>${l}</li>`)}</ul>
-${D.results.scores !== false ? html`${areaBars(w.areas, { compareTo: prev ? prev.areas : null })}<p class="hint">Bars blend the daily challenge ratings with the review.${D.priorities.enabled ? ' Priorities come only from the review ratings (table above).' : ''}</p>` : ''}
+${D.results.scores !== false ? html`${areaBars(w.areas, { compareTo: prev ? prev.areas : null })}<p class="hint">Life Domain Scores blend the daily ratings with the review (1 = Very Poor, 5 = Excellent).${D.priorities.enabled ? ' Priorities come only from the review ratings (table above).' : ''}</p>` : ''}
 <p><a href="/participants/${s.p.id}?tab=an-${w.key}">Open the full ${w.label.toLowerCase()}</a></p></section>` : html`<section class="panel"><h3>Progress</h3><p class="muted">This program has no analyses. Answers are under Daily answers.</p></section>`}
 <div>
+${(() => { const bal = require('../lib/scoring').balance(D, s.report.answers); return bal.index != null ? html`<section class="panel"><h3>${icon('chart')} Life Balance Index</h3>${require('../lib/views').balancePanel(bal, D, `${firstName(s.p.name)}’s`)}</section>` : ''; })()}
 <section class="panel"><h3>${icon('notes')} Latest notes</h3>${notes.length ? notes.map((n) => html`<p class="note"><small>${dateTimeFmt(n.created_at, ctx.user.timezone)} · ${n.author}</small>${n.body}</p>`) : html`<p class="muted">No notes yet.</p>`}<a href="/participants/${s.p.id}?tab=notes">Add a note</a></section>
 </div></div>`;
   }
@@ -283,8 +284,8 @@ ${D.results.scores !== false ? html`${areaBars(w.areas, { compareTo: prev ? prev
 ${R.priorityTable(s.report, s.D.priAnalysis.key)}
 ${canEdit ? html`<details class="adjust"${ctx.query.adjust ? raw(' open') : ''}><summary>${pri.isConfirmed ? 'Change their priorities' : 'Confirm for them'}</summary>
 <form method="post" action="/participants/${s.p.id}/priorities" data-pick="${n}">${csrfField(ctx)}
-<p class="hint">Same rules as the participant: pick ${n} of the areas rated ${rk.threshold} or higher. The system’s original recommendation is kept for comparison.</p>
-<div class="chips">${rk.categories.filter((c) => c.eligible).map((c) => html`<label class="chip pick-chip"><input type="checkbox" name="areas[]" value="${c.key}"${chosen.includes(c.key) ? raw(' checked') : ''}><span>${c.label} · ${c.highest}</span></label>`)}</div>
+<p class="hint">Same rules as the participant: pick ${n} of the areas rated ${rk.threshold} or lower. The system’s original recommendation is kept for comparison.</p>
+<div class="chips">${rk.categories.filter((c) => c.eligible).map((c) => html`<label class="chip pick-chip"><input type="checkbox" name="areas[]" value="${c.key}"${chosen.includes(c.key) ? raw(' checked') : ''}><span>${c.label} · ${c.lowest}</span></label>`)}</div>
 <p><button class="btn small" data-pick-submit>Save priorities <span data-pick-count></span></button></p></form></details>` : ''}</section>`;
   }
 

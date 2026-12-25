@@ -11,7 +11,8 @@ const { now } = require('../lib/db');
 function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 /**
- * Made-up answers for one form. bias: {area: 1..5}, how much of a challenge each area is for this person;
+ * Made-up answers for one form. bias: {area: 1..5}, how much of a challenge each area is for this person
+ * (ratings come out as 6 minus that, since 5 = Excellent);
  * better: how much easier Week 2 is (0 = same).
  */
 function fakeAnswers(form, rand, bias, better = 0, D = null) {
@@ -24,11 +25,8 @@ function fakeAnswers(form, rand, bias, better = 0, D = null) {
     const c = bias[area] || 3;
     if (f.optional && rand() < 0.75) continue;
     if (f.showIf) continue; // filled after the yes/no below
-    if (f.type === 'grid') {
-      const good = q.row && (q.row.good || false);
-      const v = around(area === 'mental' ? c : c);
-      out[q.name] = good ? 6 - v : v;
-    } else if (f.type === 'scale') out[q.name] = f.good ? 6 - around(c) : around(c);
+    // Life Audit Rating Scale: 5 = Excellent, so a bigger challenge means a lower rating
+    if (f.type === 'grid' || f.type === 'scale') out[q.name] = 6 - around(c);
     else if (f.type === 'yesno') {
       const yes = /exercised|supportive/.test(f.key) ? rand() > (c - better) / 6 : rand() < (c - better) / 6;
       out[q.name] = yes ? 'Yes' : 'No';
@@ -107,7 +105,7 @@ function seed(db, headId) {
     ['relationships', 'Protecting your time with people who matter', 'Simple boundaries that help.', 12],
   ];
   vids.forEach(([area, title, description, day], i) => db.insert('videos', { program_id: builtin, area, title, description, day, url: 'https://example.com/sample-video', sort: i, created_at: now() }));
-  // Challenge-level prompts and tools: only shown to people who rated that challenge 3 or higher
+  // Challenge-level prompts and tools: only shown to people who rated that item 3 or lower
   const items = [
     ['prompt', 'sleep.ratings.inconsistent', 'Pick one wake-up time', 'Choose a wake-up time you can keep all 7 days, weekends included. Set it now, and write it here: ________', null],
     ['tool', 'sleep.ratings.crashes', 'Afternoon energy check', 'At 2 PM each day, note your energy (1–5) and what you ate at lunch. Look for the pattern by Day 14.', null],

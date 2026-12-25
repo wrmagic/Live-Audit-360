@@ -147,30 +147,37 @@ test('scoring: week analysis, focus areas and comparison', () => {
   const answers = {};
   for (let d = 1; d <= 7; d++) {
     answers[d] = {
-      day1: { 'movement.challenge': 5, 'nutrition.challenge': 2, 'hydration.rating': 4, 'checkin.feel.stress.morning': 4, 'checkin.feel.mood.morning': 2 },
-      day2: { 'sleep.challenge': 4, 'sleep.quality': 2, 'sleep.rested': 2, 'phone.challenge': 3, 'sleep.hours': '6 – 7 hrs', 'sleep.bedtime': d % 2 ? '23:30' : '00:30' },
+      // Life Audit Rating Scale: 1 = Very Poor … 5 = Excellent
+      day1: { 'movement.challenge': 1, 'nutrition.challenge': 4, 'hydration.rating': 4, 'checkin.feel.stress.morning': 2, 'checkin.feel.mood.morning': 2 },
+      day2: { 'sleep.challenge': 2, 'sleep.quality': 2, 'sleep.rested': 2, 'phone.challenge': 3, 'sleep.hours': '6 – 7 hrs', 'sleep.bedtime': d % 2 ? '23:30' : '00:30' },
     };
   }
-  answers[7].week1 = { 'physical.ratings.energy': 5, 'physical.ratings.exercise': 5, 'sleep.ratings.quality': 4 };
+  answers[7].week1 = { 'physical.ratings.energy': 1, 'physical.ratings.exercise': 1, 'sleep.ratings.quality': 2 };
   answers[7].week2 = { 'wrapup.priorities': ['Phone & social media'] };
   const w1 = S.analyze(D14, answers, D14.analyses[0]);
   const by = Object.fromEntries(w1.areas.map((a) => [a.key, a]));
-  assert.equal(by.physical.daily, 5);
-  assert.equal(by.physical.review, 5);
-  assert.equal(by.nutrition.daily, 2); // challenge 2 and flipped hydration 4 → 2
-  assert.equal(by.sleep.daily, 4);
-  assert.equal(by.sleep.score, 4);
-  assert.equal(w1.top[0].key, 'physical');
+  assert.equal(by.physical.daily, 1);
+  assert.equal(by.physical.review, 1);
+  assert.equal(by.nutrition.daily, 4); // eating 4 and hydration 4: every rating counts as answered, 5 = Excellent
+  assert.equal(by.sleep.daily, 2);
+  assert.equal(by.sleep.score, 2);
+  assert.equal(by.sleep.level, 'Poor');
+  assert.equal(w1.top[0].key, 'physical', 'the lowest domain needs the most attention');
+  assert.ok(w1.average >= 1 && w1.average <= 5, 'average Daily Life Audit Score');
+  assert.equal(S.dailyScore(D14, answers[1]), (1 + 4 + 4 + 2 + 2 + 2 + 2 + 2 + 3) / 9, 'Daily Life Audit Score = average of the day’s ratings');
+  const bal = S.balance(D14, answers);
+  assert.equal(bal.daily.length, 7);
+  assert.equal(bal.index, S.round1(S.dailyScore(D14, answers[1])), 'every day alike, so the index equals one day');
   const facts = w1.facts.items.map((x) => x.value).join(' | ');
   assert.match(facts, /6 – 7 hrs \(7 days\)/);
   assert.match(facts, /around 11:56 PM/, 'bedtimes either side of midnight average sensibly');
 
 
-  // Week 2 easier → negative change
-  for (let d = 8; d <= 14; d++) answers[d] = { day1: { 'movement.challenge': 2 } };
+  // Week 2 better → positive change
+  for (let d = 8; d <= 14; d++) answers[d] = { day1: { 'movement.challenge': 4 } };
   const w2 = S.analyze(D14, answers, D14.analyses[1]);
   const cmp = S.compare(D14, w1, w2);
-  assert.equal(cmp.find((a) => a.key === 'physical').change, -3);
+  assert.equal(cmp.find((a) => a.key === 'physical').change, 3);
 });
 
 test('forms: every question has a unique name and the day plan is right', () => {
@@ -267,9 +274,11 @@ test('sign-in links in Settings, new programs, and the testing tools', async (t)
 const Pr = require('../lib/priorities');
 
 /** A full End of Week Review: every question rated `base`, with some overrides. */
+// Review answers written as the spec's worked example (challenge 1-5); on the Life Audit Rating Scale each is
+// saved as 6 minus that (spec 5 = Very Poor = 1), so the spec's examples carry over unchanged.
 function review(base, overrides = {}, stated = []) {
   const week1 = {}; const week2 = {};
-  for (const q of D14.reviewQs) (q.form === 'week1' ? week1 : week2)[q.key] = overrides[q.key] ?? base;
+  for (const q of D14.reviewQs) (q.form === 'week1' ? week1 : week2)[q.key] = 6 - (overrides[q.key] ?? base);
   if (stated.length) week2['wrapup.priorities'] = stated;
   return { week1, week2 };
 }
@@ -283,11 +292,11 @@ test('spec: eligibility, ranking order and the worked example', () => {
     'physical.ratings.energy': 2,
   }));
   assert.ok(rk.complete);
-  assert.deepEqual(rk.eligibleKeys, ['sleep', 'mental', 'phone', 'nutrition'], 'highest rating first, then count of 3-5');
+  assert.deepEqual(rk.eligibleKeys, ['sleep', 'mental', 'phone', 'nutrition'], 'lowest rating first, then count of 1-3');
   assert.deepEqual(rk.recommended, ['sleep', 'mental', 'phone']);
   const cat = Object.fromEntries(rk.categories.map((c) => [c.key, c]));
-  assert.equal(cat.physical.eligible, false, 'a 2 is recorded but never triggers support');
-  assert.equal(cat.physical.highest, 2);
+  assert.equal(cat.physical.eligible, false, 'a 4 (Good) is recorded but never triggers support');
+  assert.equal(cat.physical.lowest, 4);
   assert.deepEqual(cat.sleep.challenges.map((c) => c.key), ['sleep.ratings.quality', 'sleep.ratings.hours']);
   assert.equal(rk.items.find((i) => i.key === 'physical.ratings.energy').eligible, false);
 
@@ -306,14 +315,14 @@ test('spec: never manufacture a third priority', () => {
   assert.deepEqual(none.recommended, []);
   assert.equal(Pr.required(none), 0);
   assert.deepEqual(Pr.validate(none, []), { keys: [] });
-  const partial = Pr.rank(D14, { week1: { 'sleep.ratings.quality': 5 } });
+  const partial = Pr.rank(D14, { week1: { 'sleep.ratings.quality': 1 } });
   assert.equal(partial.complete, false, 'every question must be rated first');
 });
 
 test('spec: confirm or swap rules', () => {
   const rk = Pr.rank(D14, review(1, { 'sleep.ratings.quality': 5, 'mental.ratings.stress': 5, 'phone.ratings.scrolling': 4, 'nutrition.ratings.water': 3 }));
   assert.deepEqual(Pr.validate(rk, ['sleep', 'mental', 'nutrition']), { keys: ['sleep', 'mental', 'nutrition'] }, 'swap in another eligible area');
-  assert.match(Pr.validate(rk, ['sleep', 'mental', 'physical']).error, /rated 3 or higher/);
+  assert.match(Pr.validate(rk, ['sleep', 'mental', 'physical']).error, /rated 3 or lower/);
   assert.match(Pr.validate(rk, ['sleep', 'sleep', 'mental']).error, /once/);
   assert.match(Pr.validate(rk, ['sleep', 'mental', 'phone', 'nutrition']).error, /no more than 3/);
   assert.match(Pr.validate(rk, ['sleep']).error, /Pick 3/);
@@ -888,7 +897,7 @@ test('Sections answered at set times of day: When you awake, Mid day, End of day
   let q = await admin.post(`${P_}/forms/daily/q/0/new`, { label: 'Energy', type: 'scale' });
   await admin.post(q.location, { label: 'Energy', type: 'scale', lo: 'None', hi: 'Lots' });
   q = await admin.post(`${P_}/forms/daily/q/0/new`, { label: 'Feelings', type: 'grid' });
-  await admin.post(q.location, { label: 'Feelings', type: 'grid', rows: 'Stress\nCalm | | | good', colmode: 'one' });
+  await admin.post(q.location, { label: 'Feelings', type: 'grid', rows: 'Stress\nCalm', colmode: 'one' });
   q = await admin.post(`${P_}/forms/daily/q/0/new`, { label: 'Did you exercise?', type: 'yesno' });
   await admin.post(q.location, { label: 'Did you exercise?', type: 'yesno', once: '1' });
   const fpage = (await admin.get(`${P_}/forms/daily`)).text;
@@ -1019,4 +1028,79 @@ test('Coach messages: to one person, a group, everyone, or the quiet ones; shown
   await head.post(`/messages/${halfway}/delete`);
   assert.doesNotMatch((await ann.c.get('/m')).text, /Halfway there/);
   assert.match((await head.post('/messages', { title: '', body: '', to: 'all' })).location, /messages\/new/);
+});
+
+test('Life Audit Rating Scale: old answers, programs, rules and saved priorities convert once', async (t) => {
+  const { server, db } = await setup();
+  t.after(() => server.close());
+  const SC = require('../lib/scale');
+  const Set_ = require('../lib/settings');
+  const now = new Date().toISOString();
+  // A program written for the old direction (5 = severe), with one question that already had "5 is good"
+  const old = {
+    name: 'Old Program', days: 7, areas: [{ key: 'mind', label: 'Mind', short: 'Mind', icon: 'brain' }], phases: [{ from: 1, to: 7, name: 'All', tip: '' }],
+    scale: { levels: [{ n: 1, label: 'Not at all' }, { n: 2, label: 'Minor' }, { n: 3, label: 'Moderate' }, { n: 4, label: 'Significant' }, { n: 5, label: 'Severe' }] },
+    forms: [
+      { key: 'daily', title: 'Daily', kind: 'daily', schedule: { from: 1, to: 7, days: [] }, sections: [{ key: 's', title: 'S', area: 'mind', times: ['morning', 'evening'], fields: [
+        { key: 'stress', type: 'scale', label: 'Stress?', lo: 'None', hi: 'Severe' },
+        { key: 'sleep', type: 'scale', label: 'Sleep quality', good: true, once: true },
+        { key: 'feel', type: 'grid', label: 'Feel', cols: [['v', '']], rows: [{ key: 'worry', label: 'Worry' }, { key: 'joy', label: 'Joy', good: true }] },
+        { key: 'day', type: 'single', label: 'Day', once: true, options: ['Bad', 'Good'], optionScores: { Bad: 5, Good: 1 } }] }] },
+      { key: 'review', title: 'Review', kind: 'review', schedule: { days: [7] }, sections: [{ key: 'r', title: 'R', area: 'mind', intro: 'How much of a challenge was each?', fields: [
+        { key: 'ratings', type: 'grid', rateAll: true, cols: [['v', '']], rows: [{ key: 'focus', label: 'Focus' }] }] }] }],
+    analyses: [{ key: 'a1', label: 'Analysis', day: 7, from: 1, to: 7 }],
+    results: { scores: true, priorities: { enabled: true, analysis: 'a1', threshold: 3, max: 1, confirm: false },
+      alerts: [{ id: 'r1', name: 'High stress', when: { type: 'answer', form: 'daily', question: 's.stress.morning', op: '>=', value: '4', days: 1 } }],
+      messages: [{ id: 'r2', name: 'Low mind', when: { type: 'score', area: 'mind', op: '>=', value: '4', days: 1 }, text: 'x' }] },
+  };
+  const pid = db.insert('programs', { name: 'Old Program', draft: JSON.stringify(old), builtin: 0, created_at: now });
+  const vid = db.insert('program_versions', { program_id: pid, version: 1, def: JSON.stringify(old), published_at: now });
+  const uid = db.insert('users', { role: 'participant', name: 'Olive Old', email: 'olive@x.test', created_at: now });
+  const eid = db.insert('enrollments', { user_id: uid, start_date: P.todayIn('America/Los_Angeles'), program_version_id: vid, created_at: now });
+  db.insert('responses', { enrollment_id: eid, day: 1, form: 'daily', answers: JSON.stringify({ 's.stress.morning': 5, 's.stress.evening': 2, 's.sleep': 4, 's.feel.worry.morning': 4, 's.feel.joy.morning': 5, 's.day': 'Bad' }), answered: 6, total: 6, updated_at: now });
+  db.insert('responses', { enrollment_id: eid, day: 7, form: 'review', answers: JSON.stringify({ 'r.ratings.focus': 4 }), answered: 1, total: 1, updated_at: now });
+  db.insert('priorities', { enrollment_id: eid, ranking: JSON.stringify({ threshold: 3, categories: [{ key: 'mind', highest: 4, challenges: [{ key: 'r.ratings.focus', rating: 4 }] }], items: [{ key: 'r.ratings.focus', rating: 4 }] }), recommended: '["mind"]', recommended_at: now, confirmed: '["mind"]', confirmed_at: now });
+  db.run("DELETE FROM settings WHERE key='universal_scale'");
+
+  SC.migrate(db);
+  const a1 = JSON.parse(db.get('SELECT answers FROM responses WHERE enrollment_id=? AND day=1', eid).answers);
+  assert.deepEqual([a1['s.stress.morning'], a1['s.stress.evening'], a1['s.sleep'], a1['s.feel.worry.morning'], a1['s.feel.joy.morning'], a1['s.day']], [1, 4, 4, 2, 5, 'Bad'], 'challenge ratings flipped; "5 is good" ones kept');
+  assert.equal(JSON.parse(db.get('SELECT answers FROM responses WHERE enrollment_id=? AND day=7', eid).answers)['r.ratings.focus'], 2);
+  const def = JSON.parse(db.get('SELECT def FROM program_versions WHERE id=?', vid).def);
+  assert.equal(def.scale.universal, true);
+  assert.equal(def.scale.levels[0].label, 'Very Poor');
+  assert.deepEqual(def.forms[0].sections[0].fields[3].optionScores, { Bad: 1, Good: 5 });
+  assert.equal(def.forms[0].sections[0].fields[1].good, undefined);
+  assert.equal(def.forms[1].sections[0].intro, SC.REVIEW_PROMPT);
+  assert.deepEqual(def.results.alerts[0].when, { type: 'answer', form: 'daily', question: 's.stress.morning', op: '<=', value: '2', days: 1 });
+  assert.deepEqual([def.results.messages[0].when.op, def.results.messages[0].when.value], ['<=', '2']);
+  assert.equal(def.results.priorities.threshold, 3);
+  assert.equal(JSON.parse(db.get('SELECT draft FROM programs WHERE id=?', pid).draft).scale.universal, true);
+  const rk = JSON.parse(db.get('SELECT ranking FROM priorities WHERE enrollment_id=?', eid).ranking);
+  assert.deepEqual([rk.categories[0].lowest, rk.categories[0].challenges[0].rating, rk.items[0].rating], [2, 2, 2]);
+  // Scores now read higher = better: Mind on day 1 = average of the converted ratings
+  const D = defs.forEnrollment(db, P.currentEnrollment(db, uid));
+  assert.ok(S.dailyAreas(D, { daily: a1 }).mind > 2);
+  // Only once: running it again changes nothing
+  SC.migrate(db);
+  assert.equal(JSON.parse(db.get('SELECT answers FROM responses WHERE enrollment_id=? AND day=1', eid).answers)['s.stress.morning'], 1);
+
+  // The 14-day program: the approved wording is published for everyone in it
+  const b = defs.builtinId(db);
+  const before = defs.latestVersion(db, b);
+  const dr = JSON.parse(db.get('SELECT draft FROM programs WHERE id=?', b).draft);
+  delete dr.wording;
+  dr.forms[0].sections[2].fields.find((q) => q.key === 'challenge').label = 'How much of a challenge was your nutrition today?';
+  db.run('UPDATE programs SET draft=? WHERE id=?', JSON.stringify(dr), b);
+  db.run('UPDATE program_versions SET def=? WHERE id=?', JSON.stringify(dr), before.id);
+  const u2 = db.insert('users', { role: 'participant', name: 'Pat Push', email: 'pat@x.test', created_at: now });
+  db.insert('enrollments', { user_id: u2, start_date: P.todayIn('America/Los_Angeles'), program_version_id: before.id, created_at: now });
+  db.run("DELETE FROM settings WHERE key='universal_scale'");
+  SC.migrate(db);
+  const after = defs.latestVersion(db, b);
+  assert.equal(after.version, before.version + 1, 'a new version of the 14-day program');
+  assert.equal(P.currentEnrollment(db, u2).program_version_id, after.id, 'pushed to everyone in it');
+  assert.match(after.def, /How well did you eat today\?/);
+  assert.match(after.def, /Getting things done without putting them off/);
+  assert.doesNotMatch(after.def, /How much of a challenge/);
 });
